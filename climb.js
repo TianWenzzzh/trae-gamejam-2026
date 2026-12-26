@@ -3,7 +3,7 @@
  *
  * P1 键盘控腿：←/→ 移动，空格跳跃（跳得矮，够不到高台）
  * P2 鼠标控手：瞄准岩点，进范围亮圈，点击抓住并把身体拉上去（臂长有限）
- * 核心节奏：跳起 → 抓握窗口 → 拉上去；没抓住滑回最近检查点（扣 3 秒）
+ * 核心节奏：跳起 → 抓握窗口 → 拉上去；抓空只计失误，掉出平台才滑回检查点（扣 3 秒）
  */
 import { clamp, lerp, mulberry32 } from "./src/core.js";
 import {
@@ -555,7 +555,7 @@ function showOverlay(kind) {
     ui.eyebrow.textContent = "TRAE x GameJam 2026 · trae线下创作";
     ui.title.textContent = "搭把手 · 一起上山";
     ui.desc.textContent =
-      "P1 用键盘控腿跑跳，P2 用鼠标控手抓握：跳起 → 岩点亮圈 → 点击抓住 → 把身体拉上去。没抓住会滑回最近检查点并 +3 秒。";
+      "P1 用键盘控腿跑跳，P2 用鼠标控手抓握：跳起 → 岩点亮圈 → 点击抓住 → 把身体拉上去。抓空只计失误，掉出平台才滑回最近检查点并 +3 秒。";
     ui.controls.hidden = false;
     ui.medals.hidden = true;
     ui.stats.hidden = true;
