@@ -3,38 +3,100 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b1026" />
-    <title>TRAE x GameJam 2026 · trae线下创作</title>
-    <meta name="description" content="TRAE x GameJam 2026 现场组队作品 · 团队 trae线下创作 · Let's make something fun!" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1026'/%3E%3Cpath d='M32 10l5.2 16.8L54 32l-16.8 5.2L32 54l-5.2-16.8L10 32l16.8-5.2z' fill='%23ffd166'/%3E%3C/svg%3E" />
+    <meta name="theme-color" content="#070b1e" />
+    <title>搭把手 · 一起上山 | TRAE x GameJam 2026 · trae线下创作</title>
+    <meta name="description" content="TRAE x GameJam 2026 现场作品「搭把手 · 一起上山」：P1 键盘控腿，P2 鼠标控手，搭把手把 Trae 小人拉上山顶。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b1e'/%3E%3Cpath d='M8 50 24 22l10 16 8-12 14 24z' fill='%235ce1e6'/%3E%3Cpath d='M20 30l4-8 5 8z' fill='%23ffffff'/%3E%3Ccircle cx='48' cy='16' r='6' fill='%23ffd166'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="src/style.css" />
   </head>
   <body>
-    <main id="stage" aria-label="游戏舞台">
-      <canvas id="game" width="960" height="600" aria-label="游戏画面"></canvas>
+    <main class="page">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">T</span>
+          <span class="brand-text">搭把手 · 一起上山</span>
+        </div>
+        <div class="topbar-meta">
+          <span class="pill">TRAE x GameJam 2026 · trae线下创作</span>
+        </div>
+      </header>
 
-      <div class="hud">
-        <span class="hud-item">得分 <strong id="hud-score">0</strong></span>
-        <span class="hud-item">时间 <strong id="hud-timer">0:30</strong></span>
-        <span class="hud-item hud-best">最佳 <strong id="hud-best">0</strong></span>
-      </div>
+      <section id="stage" class="stage" aria-label="搭把手 · 一起上山 游戏舞台">
+        <canvas id="game" width="960" height="540" aria-label="游戏画面"></canvas>
 
-      <div id="overlay" class="overlay">
-        <section class="panel">
-          <p class="eyebrow">TRAE x GameJam 2026 · trae线下创作</p>
-          <h1 id="overlay-title" class="title">星光收集</h1>
-          <p id="overlay-desc" class="desc">占位玩法 Starter：30 秒内移动光点，收集尽可能多的星星。</p>
-          <p id="overlay-hint" class="hint">WASD / 方向键移动 · 鼠标或手指拖动 · 空格 / 点击开始</p>
-          <button id="start-btn" class="cta" type="button">开始游戏</button>
-          <p class="note">赛题公布后请替换本占位玩法</p>
-        </section>
-      </div>
+        <div id="ui-layer" class="ui-layer">
+          <div class="hud" id="hud">
+            <div class="hud-left">
+              <div class="stages" id="stage-pills">
+                <span class="stage-pill is-active" data-stage="0">① 山脚</span>
+                <span class="stage-pill" data-stage="1">② 岩壁</span>
+                <span class="stage-pill" data-stage="2">③ 冲顶</span>
+              </div>
+              <div class="skills">
+                <span class="skill-chip" id="skill-dj">二段跳 <b>未解锁</b></span>
+                <span class="skill-chip" id="skill-la">长臂 <b>180</b></span>
+                <span class="skill-chip" id="skill-sf">缓降 <b>未解锁</b></span>
+              </div>
+            </div>
+            <div class="hud-timer" id="hud-timer">1:30</div>
+            <div class="hud-right">
+              <span class="hud-medals">勋章 <strong id="hud-medals">0/8</strong></span>
+              <span class="hud-falls">滑落 <strong id="hud-falls">0</strong></span>
+            </div>
+          </div>
+
+          <div class="touch-pad" id="touch-pad" aria-label="触屏 P1 按键">
+            <button class="touch-btn" id="touch-left" type="button" tabindex="-1" aria-label="向左移动">◀</button>
+            <button class="touch-btn" id="touch-right" type="button" tabindex="-1" aria-label="向右移动">▶</button>
+            <button class="touch-btn touch-jump" id="touch-jump" type="button" tabindex="-1" aria-label="跳跃">跳</button>
+          </div>
+
+          <div id="overlay" class="overlay" data-mode="ready">
+            <section class="panel">
+              <p class="eyebrow" id="overlay-eyebrow">TRAE x GameJam 2026 · trae线下创作</p>
+              <h1 id="overlay-title" class="title">搭把手 · 一起上山</h1>
+              <p id="overlay-desc" class="desc">一个人管腿，一个人管手——搭把手，把 Trae 小人拉上山顶！</p>
+
+              <div id="overlay-ready" class="ready-only">
+                <div class="controls">
+                  <div class="control-card control-p1">
+                    <h2>P1 · 键盘控腿</h2>
+                    <p>← / → 或 A / D 移动，空格 / ↑ / W 跳跃</p>
+                    <p>跳高 64px，够不到高崖</p>
+                    <p class="control-note">触屏：左半屏 ◀ ▶ 跳</p>
+                  </div>
+                  <div class="control-card control-p2">
+                    <h2>P2 · 鼠标控手</h2>
+                    <p>瞄准岩点，进入 180px 亮圈后点击抓握</p>
+                    <p>0.30s 判定 → 悬挂 0.8s → 拉上 0.35s</p>
+                    <p class="control-note">抓空滑回检查点 −3 秒，不会死；触屏：右半屏点按抓握</p>
+                  </div>
+                </div>
+                <p class="rules">90 秒内登顶 · 勋章×100 + 剩余秒×15 − 滑落×60 · 1★完成 / 2★≥450 / 3★≥900 且滑落≤2</p>
+                <p class="rules">技能包：CP1 二段跳 ×3（跳起后 P2 点「上拉」）· CP2 长臂 180→252（P1 站稳 0.3s）· 第三章 缓降</p>
+                <p class="best-line" id="overlay-best">历史最佳：暂无</p>
+              </div>
+
+              <div id="overlay-result" class="over-only result">
+                <div id="photo-wrap" class="photo-wrap">
+                  <canvas id="result-photo" width="144" height="72"></canvas>
+                  <p class="photo-cap">山顶合影 · Trae、旗手和搭把手的队友</p>
+                </div>
+                <p id="result-stars" class="stars">★★★</p>
+                <div id="result-breakdown" class="breakdown"></div>
+              </div>
+
+              <p id="overlay-hint" class="hint">空格 / 回车 / 点击按钮开始 · R 重开 · M 静音</p>
+              <button id="start-btn" class="cta" type="button">开始爬山</button>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        P1 腿：←/→ 移动 · 空格 跳（64px）｜ P2 手：鼠标瞄准 · 亮圈岩点点击抓握（0.30s 判定）｜ 触屏：左半屏腿 · 右半屏手
+      </footer>
     </main>
-
-    <footer class="footer">
-      main 永远可演示 · 在线地址
-      <a href="https://tianwenzzzh.github.io/trae-gamejam-2026/">tianwenzzzh.github.io/trae-gamejam-2026</a>
-    </footer>
 
     <script type="module" src="src/main.js"></script>
   </body>
