@@ -9,6 +9,9 @@ import { clamp, lerp, mulberry32 } from "./src/core.js";
 import {
   ARM_LENGTH,
   SPEED_TARGET,
+  RESPAWN_INVULN,
+  mergeFailureCallout,
+  tickInvulnerability,
   easeOutCubic,
   easeInOutCubic,
   formatElapsed,
@@ -49,6 +52,7 @@ const PENALTY_SECONDS = 3;
 const PULL_DURATION = 0.36;
 const SLIDE_MIN = 0.45;
 const SLIDE_MAX = 0.85;
+const CALLOUT_LIFE = 1.45; // 失败提示停留时长（秒）
 
 const FONT_STACK = "'Noto Sans CJK SC', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif";
 
@@ -171,6 +175,7 @@ const sfx = {
     tone({ freq: 780, endFreq: 1080, dur: 0.12, type: "triangle", vol: 0.05, delay: 0.07 });
   },
   whiff: () => tone({ freq: 190, endFreq: 90, dur: 0.12, type: "sawtooth", vol: 0.03 }),
+  shield: () => tone({ freq: 880, endFreq: 1180, dur: 0.07, type: "sine", vol: 0.025 }),
   fail: () => {
     tone({ freq: 260, endFreq: 70, dur: 0.3, type: "square", vol: 0.055 });
     tone({ freq: 130, endFreq: 55, dur: 0.34, type: "triangle", vol: 0.06, delay: 0.04 });
@@ -240,6 +245,11 @@ const game = {
   penaltyPulse: 0,
   armSnap: 0,
   dustTimer: 0,
+  invuln: 0, // 重生保护剩余秒数（>0 时免疫滑落/抓空）
+  failureCallout: null, // 失败归因大提示（同类连续失败合并计数）
+  calloutPop: 0,
+  whiffFlash: 0,
+  shieldPing: 0,
   camAnchorY: LEVEL.start.y,
   medalResults: computeMedals({}),
   rng: mulberry32(0xc11b5),
@@ -322,6 +332,12 @@ function addFloater(text, x, y, color) {
   game.floaters.push({ text, x, y, life: 0.95, maxLife: 0.95, color });
 }
 
+function triggerFailureCallout(kind, hint = "") {
+  const next = mergeFailureCallout(game.failureCallout, kind, game.time, { hint });
+  game.failureCallout = { ...next, life: CALLOUT_LIFE, maxLife: CALLOUT_LIFE };
+  game.calloutPop = 1;
+}
+
 // --- 流程控制 ---
 function startRun() {
   ensureAudio();
@@ -349,6 +365,11 @@ function startRun() {
   game.penaltyPulse = 0;
   game.armSnap = 0;
   game.dustTimer = 0;
+  game.invuln = 0;
+  game.failureCallout = null;
+  game.calloutPop = 0;
+  game.whiffFlash = 0;
+  game.shieldPing = 0;
   game.camAnchorY = LEVEL.start.y;
   game.medalResults = computeMedals({});
   input.flushAll();
@@ -364,6 +385,8 @@ function startRun() {
 function finishRun() {
   game.state = "over";
   game.pull = null;
+  game.failureCallout = null;
+  game.invuln = 0;
   const p = game.player;
   p.vx = 0;
   p.vy = 0;
@@ -386,7 +409,7 @@ function finishRun() {
 
 function fail() {
   const p = game.player;
-  if (p.mode === "sliding") return;
+  if (p.mode === "sliding" || game.invuln > 0) return;
   game.falls += 1;
   game.elapsed += PENALTY_SECONDS;
   game.penaltyPulse = 1;
@@ -417,14 +440,27 @@ function fail() {
   });
   game.failFlash = 1;
   game.shake = Math.max(game.shake, 0.5);
-  addFloater(
-    `滑回检查点  -${PENALTY_SECONDS} 秒`,
-    fromX,
-    Math.min(fromY, cam.y + H - 150) - 34,
-    "#ff8b8b",
-  );
+  triggerFailureCallout("fall");
   sfx.fail();
   ui.falls.textContent = String(game.falls);
+}
+
+/** 重生保护期间的等效保护：掉出界也直接送回检查点，不计数、不罚时 */
+function rescueToCheckpoint() {
+  const p = game.player;
+  p.x = game.checkpoint.x;
+  p.y = game.checkpoint.y;
+  p.vx = 0;
+  p.vy = 0;
+  p.mode = "normal";
+  p.grounded = true;
+  p.jumpBuffer = 0;
+  p.coyote = COYOTE_TIME;
+  game.pull = null;
+  input.flushJump();
+  updateCamera(0, true);
+  burst(p.x, p.y - 20, 190, 8, 110);
+  addFloater("保护中 · 回到检查点", p.x, p.y - 128, "#b9d7ff");
 }
 
 function showOverlay(kind) {
@@ -592,7 +628,10 @@ function updatePlayerNormal(dt) {
   }
   p.squash = approach(p.squash, 0, dt * 2.6);
 
-  if (p.y > KILL_Y) fail();
+  if (p.y > KILL_Y) {
+    if (game.invuln > 0) rescueToCheckpoint();
+    else fail();
+  }
 }
 
 function startGrab(hold) {
@@ -686,10 +725,11 @@ function updateSlide(dt) {
     p.jumpBuffer = 0;
     p.coyote = COYOTE_TIME;
     game.slide = null;
+    game.invuln = RESPAWN_INVULN; // 回到检查点后 1 秒保护
     input.flushJump();
     updateCamera(0, true);
     burst(p.x, p.y - 20, 195, 12, 120);
-    addFloater("回到检查点", p.x, p.y - 128, "#b9d7ff");
+    addFloater("回到检查点 · 保护 1 秒", p.x, p.y - 128, "#b9d7ff");
   }
 }
 
@@ -699,14 +739,24 @@ function handleClick() {
     startGrab(aim.targetHold);
     return;
   }
+  // 重生保护期间：抓空不计数、不产生新提示，只给护盾反馈
+  if (game.invuln > 0) {
+    game.armSnap = 0.1;
+    game.shieldPing = 0.25;
+    sfx.shield();
+    return;
+  }
   game.whiffs += 1;
   game.armSnap = 0.18;
+  game.whiffFlash = 0.55;
   const hover = aim.hoverHold;
   if (hover) {
     addFloater("够不到 · 臂长有限", hover.x, hover.y - 42, "#ff9c9c");
     burst(hover.x, hover.y, 0, 4, 70);
+    triggerFailureCallout("whiff", "P2 · 够不到 · 臂长有限");
   } else {
-    addFloater("抓空", aim.cursor.x, aim.cursor.y - 28, "#ffd166");
+    burst(aim.cursor.x, aim.cursor.y, 46, 5, 60);
+    triggerFailureCallout("whiff");
   }
   sfx.whiff();
 }
@@ -751,6 +801,13 @@ function updateFx(dt) {
   game.finishFlash = Math.max(0, game.finishFlash - dt * 1.1);
   game.penaltyPulse = Math.max(0, game.penaltyPulse - dt * 2);
   game.armSnap = Math.max(0, game.armSnap - dt);
+  game.whiffFlash = Math.max(0, game.whiffFlash - dt * 2.4);
+  game.calloutPop = Math.max(0, game.calloutPop - dt * 5);
+  game.shieldPing = Math.max(0, game.shieldPing - dt * 4);
+  if (game.failureCallout) {
+    game.failureCallout.life -= dt;
+    if (game.failureCallout.life <= 0) game.failureCallout = null;
+  }
 
   for (let i = game.particles.length - 1; i >= 0; i -= 1) {
     const pt = game.particles[i];
@@ -807,6 +864,7 @@ function update(dt) {
 
   // playing
   game.elapsed += dt;
+  game.invuln = tickInvulnerability(game.invuln, dt);
   const p = game.player;
   if (p.mode === "sliding") updateSlide(dt);
   else if (p.mode === "pulling") updatePull(dt);
@@ -1351,8 +1409,12 @@ function drawPlayer(time) {
   }
 
   const sliding = p.mode === "sliding";
+  const invuln = game.invuln > 0;
+  // 重生保护：角色快速闪烁提示无敌
+  const blink = invuln ? (Math.sin(game.time * 28) > 0 ? 1 : 0.32) : 1;
   ctx.save();
   if (sliding) ctx.globalAlpha = 0.55 + 0.35 * Math.sin(time * 40);
+  else if (invuln) ctx.globalAlpha = blink;
 
   // P2 抓握手臂（画在角色后面）
   ctx.lineCap = "round";
@@ -1386,6 +1448,7 @@ function drawPlayer(time) {
   // 手套（最上层）
   ctx.save();
   if (sliding) ctx.globalAlpha = 0.75;
+  else if (invuln) ctx.globalAlpha = Math.max(0.4, blink);
   ctx.fillStyle = "#0b1026";
   ctx.beginPath();
   ctx.arc(handX, handY, 11.5, 0, Math.PI * 2);
@@ -1398,6 +1461,39 @@ function drawPlayer(time) {
   ctx.beginPath();
   ctx.arc(handX - 2.5, handY - 3, 2.8, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+}
+
+/** 重生保护：像素四角护盾 + 剩余时间收束，抓空被挡下时外扩一圈 */
+function drawInvulnShield(time) {
+  if (game.state !== "playing" || game.invuln <= 0) return;
+  const p = game.player;
+  const k = clamp(game.invuln / RESPAWN_INVULN, 0, 1);
+  const cx = Math.round(p.x);
+  const cy = Math.round(p.y - 24);
+  const r = 34 + Math.round(Math.sin(time * 10) * 2);
+  const len = 9;
+  const thick = 3;
+  ctx.save();
+  ctx.globalAlpha = 0.45 + 0.45 * k;
+  ctx.fillStyle = "#8ef3f6";
+  const corners = [
+    [-r, -r, 1, 1],
+    [r, -r, -1, 1],
+    [-r, r, 1, -1],
+    [r, r, -1, -1],
+  ];
+  for (const [x, y, sx, sy] of corners) {
+    ctx.fillRect(cx + x - (sx < 0 ? len : 0), cy + y - (sy < 0 ? thick : 0), len, thick);
+    ctx.fillRect(cx + x - (sx < 0 ? thick : 0), cy + y - (sy < 0 ? len : 0), thick, len);
+  }
+  if (game.shieldPing > 0) {
+    const pr = r + Math.round((1 - game.shieldPing / 0.25) * 16);
+    ctx.globalAlpha = clamp(game.shieldPing / 0.25, 0, 1);
+    ctx.strokeStyle = "#8ef3f6";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - pr, cy - pr, pr * 2, pr * 2);
+  }
   ctx.restore();
 }
 
@@ -1499,10 +1595,61 @@ function drawScreenFx() {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
   }
+  if (game.whiffFlash > 0) {
+    const a = game.whiffFlash * 0.3;
+    const grad = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H * 0.45, W * 0.6);
+    grad.addColorStop(0, "rgba(255, 209, 102, 0)");
+    grad.addColorStop(1, `rgba(255, 209, 102, ${a})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+  }
   if (game.finishFlash > 0) {
     ctx.fillStyle = `rgba(255, 244, 214, ${game.finishFlash * 0.45})`;
     ctx.fillRect(0, 0, W, H);
   }
+}
+
+/** 失败归因屏幕大提示：抓空=金黄「手没接住！」，滑落=珊瑚红「腿没蹬上！」；位于 HUD 之间不挡信息 */
+function drawFailureCallout() {
+  const c = game.failureCallout;
+  if (!c || game.state !== "playing") return;
+  const k = clamp(c.life / c.maxLife, 0, 1);
+  const fade = Math.min(1, k / 0.28);
+  const pop = 1 + 0.14 * easeOutCubic(clamp(game.calloutPop, 0, 1));
+  const color = c.kind === "whiff" ? "#ffd166" : "#ff8b8b";
+  const border = c.kind === "whiff" ? "rgba(255, 209, 102, 0.6)" : "rgba(255, 139, 139, 0.65)";
+  const title = c.count > 1 ? `${c.title} ×${c.count}` : c.title;
+
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(W / 2, 168);
+  ctx.scale(pop, pop);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+
+  // 大号飘字：深色粗描边 + 硬阴影，像素风且压在亮背景上也清晰
+  ctx.font = font(40, "900");
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = "rgba(8, 12, 28, 0.92)";
+  ctx.strokeText(title, 0, 0);
+  ctx.fillStyle = "rgba(8, 12, 28, 0.6)";
+  ctx.fillText(title, 3, 4);
+  ctx.fillStyle = color;
+  ctx.fillText(title, 0, 0);
+
+  // 副提示胶囊：说明是谁的锅 / 罚时
+  ctx.font = font(14);
+  const hintW = ctx.measureText(c.hint).width + 28;
+  ctx.fillStyle = "rgba(8, 12, 28, 0.84)";
+  roundRectPath(-hintW / 2, 34, hintW, 27, 13);
+  ctx.fill();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#eef2ff";
+  ctx.fillText(c.hint, 0, 48);
+  ctx.restore();
 }
 
 function render(time) {
@@ -1522,6 +1669,7 @@ function render(time) {
   drawHolds(time);
   drawTrail();
   drawPlayer(time);
+  drawInvulnShield(time);
   drawCursor();
   drawParticles();
   drawFloaters();
@@ -1529,6 +1677,7 @@ function render(time) {
 
   drawScreenFx();
   ctx.restore();
+  drawFailureCallout();
 }
 
 // --- 启动 ---
