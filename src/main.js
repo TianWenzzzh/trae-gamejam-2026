@@ -8,7 +8,7 @@ import { clamp, lerp, circleHit, mulberry32, randomPoint, formatTime } from "./c
 import { createInput } from "./input.js";
 
 const W = 960;
-const H = 600;
+const H = 540;
 const ROUND_SECONDS = 30;
 const PLAYER_RADIUS = 15;
 const PLAYER_SPEED = 430;
@@ -58,12 +58,15 @@ const game = {
   shake: 0,
 };
 
-// --- 适配高 DPI：画布逻辑尺寸固定 960x600，CSS 等比缩放 ---
+// --- 像素完美适配：固定 960×540 backing store，CSS 整数倍放大 ---
+canvas.width = W;
+canvas.height = H;
+ctx.imageSmoothingEnabled = false;
+
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / W, window.innerHeight / H)));
+  canvas.style.width = `${W * scale}px`;
+  canvas.style.height = `${H * scale}px`;
 }
 resize();
 window.addEventListener("resize", resize);
@@ -230,9 +233,9 @@ function update(dt) {
 
 function drawStar(star, time) {
   const pulse = 0.86 + 0.14 * Math.sin(time * 3 + star.phase);
-  const r = star.r * pulse;
+  const r = Math.round(star.r * pulse);
   ctx.save();
-  ctx.translate(star.x, star.y);
+  ctx.translate(Math.round(star.x), Math.round(star.y));
   ctx.shadowColor = `hsl(${star.hue} 100% 65%)`;
   ctx.shadowBlur = 22;
   ctx.fillStyle = `hsl(${star.hue} 100% 72%)`;
@@ -240,8 +243,8 @@ function drawStar(star, time) {
   for (let i = 0; i < 8; i += 1) {
     const radius = i % 2 === 0 ? r * 1.5 : r * 0.55;
     const angle = (Math.PI / 4) * i - Math.PI / 2;
-    const px = Math.cos(angle) * radius;
-    const py = Math.sin(angle) * radius;
+    const px = Math.round(Math.cos(angle) * radius);
+    const py = Math.round(Math.sin(angle) * radius);
     if (i === 0) ctx.moveTo(px, py);
     else ctx.lineTo(px, py);
   }
@@ -251,29 +254,25 @@ function drawStar(star, time) {
   ctx.shadowBlur = 0;
   ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+  ctx.arc(0, 0, Math.max(1, Math.round(r * 0.32)), 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
 function drawPlayer(time) {
-  const { x, y, vx, vy } = game.player;
+  const { x, y } = game.player;
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(Math.round(x), Math.round(y));
 
-  const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, PLAYER_RADIUS * 2.6);
+  const glowRadius = Math.round(PLAYER_RADIUS * 2.6);
+  const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, glowRadius);
   glow.addColorStop(0, "rgba(92, 225, 230, 0.85)");
   glow.addColorStop(0.45, "rgba(139, 123, 255, 0.35)");
   glow.addColorStop(1, "rgba(139, 123, 255, 0)");
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(0, 0, PLAYER_RADIUS * 2.6, 0, Math.PI * 2);
+  ctx.arc(0, 0, glowRadius, 0, Math.PI * 2);
   ctx.fill();
-
-  const speed = Math.hypot(vx, vy);
-  const stretch = 1 + Math.min(speed / PLAYER_SPEED, 1) * 0.25;
-  ctx.rotate(Math.atan2(vy, vx));
-  ctx.scale(stretch, 1 / stretch);
 
   ctx.shadowColor = "#5ce1e6";
   ctx.shadowBlur = 18;
@@ -285,14 +284,14 @@ function drawPlayer(time) {
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#5ce1e6";
   ctx.beginPath();
-  ctx.arc(0, 0, PLAYER_RADIUS * 0.55, 0, Math.PI * 2);
+  ctx.arc(0, 0, Math.round(PLAYER_RADIUS * 0.55), 0, Math.PI * 2);
   ctx.fill();
 
   const ring = 1 + 0.12 * Math.sin(time * 5);
   ctx.strokeStyle = "rgba(92, 225, 230, 0.55)";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, 0, PLAYER_RADIUS * 1.45 * ring, 0, Math.PI * 2);
+  ctx.arc(0, 0, Math.round(PLAYER_RADIUS * 1.45 * ring), 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.restore();
@@ -302,10 +301,17 @@ function render(time) {
   ctx.save();
   if (game.shake > 0) {
     const s = game.shake * 40;
-    ctx.translate((game.rng() - 0.5) * s, (game.rng() - 0.5) * s);
+    ctx.translate(Math.round((game.rng() - 0.5) * s), Math.round((game.rng() - 0.5) * s));
   }
 
-  const bg = ctx.createRadialGradient(W * 0.5, H * 0.42, 40, W * 0.5, H * 0.5, W * 0.72);
+  const bg = ctx.createRadialGradient(
+    Math.round(W * 0.5),
+    Math.round(H * 0.42),
+    40,
+    Math.round(W * 0.5),
+    Math.round(H * 0.5),
+    Math.round(W * 0.72),
+  );
   bg.addColorStop(0, "#1a2250");
   bg.addColorStop(0.55, "#0d1233");
   bg.addColorStop(1, "#070a1c");
@@ -317,7 +323,7 @@ function render(time) {
   for (let i = 0; i < 70; i += 1) {
     const x = (i * 131 + 37) % W;
     const y = (i * 71 + 53) % H;
-    const r = 0.6 + ((i * 13) % 5) * 0.25;
+    const r = Math.max(1, Math.round(0.6 + ((i * 13) % 5) * 0.25));
     ctx.globalAlpha = 0.12 + 0.16 * (0.55 + 0.45 * Math.sin(time * 1.4 + i));
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -332,7 +338,7 @@ function render(time) {
     ctx.globalAlpha = alpha;
     ctx.fillStyle = `hsl(${p.hue} 95% 70%)`;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 2.6 * alpha + 0.8, 0, Math.PI * 2);
+    ctx.arc(Math.round(p.x), Math.round(p.y), Math.max(1, Math.round(2.6 * alpha + 0.8)), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
