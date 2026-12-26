@@ -284,12 +284,13 @@ body {
 
 /* --- 遮罩面板 --- */
 .overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 18px;
+  padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  z-index: 10;
   background: radial-gradient(circle at 50% 40%, rgba(14, 34, 68, 0.66), rgba(6, 12, 28, 0.88));
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
@@ -298,6 +299,7 @@ body {
 
 .panel {
   width: min(680px, 100%);
+  margin: auto;
   padding: 22px 24px 20px;
   border-radius: 18px;
   border: 1px solid var(--line);

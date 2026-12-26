@@ -21,7 +21,7 @@ export function createClimbInput(canvas, width, height) {
   const keys = new Set();
   const virtual = { left: false, right: false, jump: false };
   // 初始手位放在角色右前方，避免开局手臂就拉满
-  const pointer = { x: width * 0.27, y: height * 0.72, inside: false, down: false };
+  const pointer = { x: width * 0.27, y: height * 0.72, inside: false, down: false, touch: false };
 
   let jumpQueued = false;
   let clickQueued = false;
@@ -76,6 +76,7 @@ export function createClimbInput(canvas, width, height) {
   }
 
   function movePointer(event) {
+    if (event.pointerType) pointer.touch = event.pointerType === "touch";
     const point = toLogical(event);
     pointer.x = Math.max(0, Math.min(width, point.x));
     pointer.y = Math.max(0, Math.min(height, point.y));

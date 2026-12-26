@@ -8,6 +8,7 @@
 import { clamp, lerp, mulberry32 } from "./src/core.js";
 import {
   ARM_LENGTH,
+  GRAB_RADIUS,
   SPEED_TARGET,
   RESPAWN_INVULN,
   mergeFailureCallout,
@@ -539,6 +540,7 @@ function rescueToCheckpoint() {
 
 function showOverlay(kind) {
   ui.overlay.hidden = false;
+  ui.overlay.scrollTop = 0;
   ui.overlay.classList.toggle("is-over", kind === "over");
   canvas.style.cursor = "default";
   if (kind === "over") {
@@ -594,11 +596,12 @@ function updateAim() {
   const shoulder = getShoulder(p);
   const cursor = { x: cam.x + input.pointer.x, y: cam.y + input.pointer.y };
   const normal = p.mode === "normal";
+  const grabRadius = input.pointer.touch ? GRAB_RADIUS * 2.2 : GRAB_RADIUS;
   const aim = game.aim;
   aim.shoulder = shoulder;
   aim.cursor = cursor;
-  aim.targetHold = normal ? pickTargetHold(game.holds, shoulder, cursor, ARM_LENGTH) : null;
-  aim.hoverHold = normal ? nearestHold(game.holds, cursor) : null;
+  aim.targetHold = normal ? pickTargetHold(game.holds, shoulder, cursor, ARM_LENGTH, grabRadius) : null;
+  aim.hoverHold = normal ? nearestHold(game.holds, cursor, grabRadius) : null;
   aim.hand = computeHand(shoulder, cursor, ARM_LENGTH);
   aim.pullHold = game.pull ? game.pull.hold : null;
 }
@@ -811,6 +814,8 @@ function updateSlide(dt) {
 
 function handleClick() {
   const aim = game.aim;
+  // 触屏：落指先当移动准星，空点不记抓空；点到岩点附近才结算
+  if (input.pointer.touch && !aim.targetHold && !aim.hoverHold) return;
   if (aim.targetHold) {
     startGrab(aim.targetHold);
     return;
