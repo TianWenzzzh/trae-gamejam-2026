@@ -428,10 +428,62 @@ body {
   font-size: 13px;
 }
 
+.best-record {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 209, 102, 0.42);
+  background: rgba(255, 209, 102, 0.09);
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.best-record::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  box-shadow: 2px 2px 0 rgba(8, 12, 28, 0.55);
+}
+
+.best-record.is-empty {
+  color: var(--muted);
+  border-color: rgba(126, 150, 220, 0.28);
+  background: rgba(8, 12, 30, 0.55);
+  font-weight: 500;
+}
+
 .hint {
   margin: 0 0 12px;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* 登顶结算：面板靠左，右侧留给山顶合影（像素小人 + 文案） */
+.overlay.is-over {
+  justify-content: flex-start;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 12, 28, 0.9) 0%,
+    rgba(6, 12, 28, 0.8) 38%,
+    rgba(6, 12, 28, 0.14) 56%,
+    rgba(6, 12, 28, 0.02) 100%
+  );
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.overlay.is-over .panel {
+  width: min(500px, 54%);
+  padding: 20px 22px 18px;
+  margin-right: auto;
 }
 
 .cta {
@@ -546,6 +598,16 @@ body {
     padding: 16px 14px;
   }
 
+  .overlay.is-over .panel {
+    width: min(430px, 58%);
+    padding: 14px 12px;
+  }
+
+  .best-record {
+    padding: 4px 11px;
+    font-size: 12px;
+  }
+
   .controls,
   .medal-list {
     grid-template-columns: 1fr;
@@ -554,5 +616,11 @@ body {
   .touch-btn {
     min-width: 80px;
     min-height: 48px;
+  }
+}
+
+@media (max-width: 560px) {
+  .overlay.is-over .panel {
+    width: 100%;
   }
 }
