@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b1e" />
+    <title>TRAE Friends · 角色试炼场</title>
+    <meta
+      name="description"
+      content="TRAE x GameJam 2026 · 官方海报三人组的 2D 游戏角色模块：蓝衣主角、橙背带咖啡师、黑红围巾旗手，支持换色、多动作与实时预览。"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2310173a'/%3E%3Crect x='11' y='14' width='42' height='36' rx='8' fill='%23b0825c'/%3E%3Crect x='17' y='20' width='30' height='24' rx='5' fill='%232b211c'/%3E%3Cpath d='M25 32l4-7 4 7-4 7zM37 32l3.4-6 3.4 6-3.4 6z' fill='%23fffaf0'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="preview/trae-character-preview.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <a class="brand" href="./index.html" aria-label="TRAE Friends 角色试炼场，返回主游戏">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="7" width="32" height="25" rx="7" fill="#b0825c" />
+              <rect x="4" y="7" width="32" height="7" rx="3.5" fill="#d7af88" />
+              <rect x="9.5" y="13" width="21" height="14" rx="4" fill="#2b211c" />
+              <path d="M16 20l2.7-4.8 2.7 4.8-2.7 4.8z" fill="#fffaf0" />
+              <path d="M23 20l2.3-4.2 2.3 4.2-2.3 4.2z" fill="#fffaf0" />
+              <rect x="15" y="33" width="10" height="3.5" rx="1.75" fill="#d7af88" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>TRAE Friends</strong>
+            <span>角色试炼场</span>
+          </span>
+        </a>
+        <div class="topbar-right">
+          <span class="pill pill-ok" id="status-pill"><span class="dot" aria-hidden="true"></span><span id="status-text">模块自检通过</span></span>
+          <span class="pill pill-ghost">独立模块 · 零依赖</span>
+          <a class="back-link" href="./index.html">返回主游戏 <span aria-hidden="true">→</span></a>
+        </div>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-main">
+          <p class="eyebrow">OFFICIAL POSTER TRIO · 2D CHARACTER KIT</p>
+          <h1 id="page-title">把海报里的 <span class="grad">Trae 小人</span>，变成能跑能跳的主角</h1>
+        </div>
+        <p class="intro-copy">
+          方块显示器头、双闪光眼、TRAE 胸牌全部保留。同一套骨架与一份调色参数，换出蓝衣主角、橙背带咖啡师和黑红围巾旗手。
+        </p>
+      </section>
+
+      <main class="layout">
+        <section class="left-col" aria-label="角色预览舞台">
+          <div class="stage-card" id="stage-card">
+            <canvas
+              id="character-stage"
+              width="960"
+              height="600"
+              tabindex="0"
+              aria-label="TRAE 小人实时动作预览：A/D 或左右方向键奔跑，空格或上方向键跳跃"
+            ></canvas>
+
+            <div class="stage-tag stage-nameplate">
+              <span class="skin-dot" aria-hidden="true"></span>
+              <span class="nameplate-text">
+                <strong id="stage-skin-name">阿蓝</strong>
+                <span id="stage-skin-role">主角 · 蓝衣白裤 · TRAE 胸牌</span>
+              </span>
+            </div>
+
+            <div class="stage-tag stage-action">
+              <span class="action-dot" aria-hidden="true"></span>
+              <span id="stage-action-en">IDLE</span>
+              <span class="sep" aria-hidden="true">/</span>
+              <strong id="stage-action-zh">待机</strong>
+            </div>
+
+            <div class="touch-pad" role="group" aria-label="触屏移动">
+              <button type="button" class="touch-btn" id="btn-left" aria-label="向左奔跑">◀</button>
+              <button type="button" class="touch-btn" id="btn-right" aria-label="向右奔跑">▶</button>
+            </div>
+            <button type="button" class="touch-jump" id="btn-jump" aria-label="跳跃">跳<span aria-hidden="true">↑</span></button>
+          </div>
+
+          <div class="stage-meta">
+            <code class="api-line"><span class="k">import</span> { TraeCharacter } <span class="k">from</span> <span class="s">"./src/trae-character.js"</span></code>
+            <div class="live-readout" aria-label="实时状态">
+              <span>action <b id="live-action">idle</b></span>
+              <span>facing <b id="live-facing">→</b></span>
+              <span><b id="live-fps">60</b> fps</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel" aria-label="角色与动作控制">
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>角色皮肤</h2>
+              <span>一套参数换色 · 3 套</span>
+            </div>
+            <div class="skin-list" role="group" aria-label="选择角色">
+              <button type="button" class="skin-card" data-skin="hero" aria-pressed="true">
+                <canvas class="skin-thumb" data-thumb="hero" width="124" height="132" aria-hidden="true"></canvas>
+                <span class="skin-copy">
+                  <span class="skin-line"><strong>阿蓝</strong><em>主角</em></span>
+                  <span class="skin-tagline">蓝衣白裤 · TRAE 胸牌</span>
+                </span>
+                <kbd>1</kbd>
+              </button>
+              <button type="button" class="skin-card" data-skin="barista" aria-pressed="false">
+                <canvas class="skin-thumb" data-thumb="barista" width="124" height="132" aria-hidden="true"></canvas>
+                <span class="skin-copy">
+                  <span class="skin-line"><strong>小橙</strong><em>咖啡师</em></span>
+                  <span class="skin-tagline">橙背带 · 手拿咖啡</span>
+                </span>
+                <kbd>2</kbd>
+              </button>
+              <button type="button" class="skin-card" data-skin="scout" aria-pressed="false">
+                <canvas class="skin-thumb" data-thumb="scout" width="124" height="132" aria-hidden="true"></canvas>
+                <span class="skin-copy">
+                  <span class="skin-line"><strong>墨墨</strong><em>旗手</em></span>
+                  <span class="skin-tagline">黑红围巾 · TRAE 绿旗</span>
+                </span>
+                <kbd>3</kbd>
+              </button>
+            </div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>动作测试</h2>
+              <span>点击按钮，或直接按键盘</span>
+            </div>
+            <div class="action-grid" role="group" aria-label="动作测试">
+              <button type="button" class="action-btn" data-action="idle" aria-pressed="true">
+                <span class="glyph" aria-hidden="true">◆</span>
+                <span class="action-text"><strong>待机</strong><small>IDLE</small></span>
+              </button>
+              <button type="button" class="action-btn" data-action="run" aria-pressed="false">
+                <span class="glyph" aria-hidden="true">»</span>
+                <span class="action-text"><strong>奔跑</strong><small>RUN</small></span>
+              </button>
+              <button type="button" class="action-btn" data-action="jump" aria-pressed="false">
+                <span class="glyph" aria-hidden="true">↑</span>
+                <span class="action-text"><strong>跳跃</strong><small>JUMP</small></span>
+              </button>
+              <button type="button" class="action-btn" data-action="fall" aria-pressed="false">
+                <span class="glyph" aria-hidden="true">↓</span>
+                <span class="action-text"><strong>下落</strong><small>FALL</small></span>
+              </button>
+              <button type="button" class="action-btn" data-action="hit" aria-pressed="false">
+                <span class="glyph" aria-hidden="true">×</span>
+                <span class="action-text"><strong>受击</strong><small>HIT</small></span>
+              </button>
+              <button type="button" class="action-btn" data-action="cheer" aria-pressed="false">
+                <span class="glyph" aria-hidden="true">★</span>
+                <span class="action-text"><strong>欢呼</strong><small>CHEER</small></span>
+              </button>
+            </div>
+            <div class="shortcut-list" aria-label="键盘快捷键">
+              <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> 奔跑</span>
+              <span><kbd>空格</kbd> / <kbd>↑</kbd> 跳跃</span>
+              <span><kbd>1</kbd>–<kbd>3</kbd> 换角色</span>
+              <span><kbd>Q</kbd> 受击</span>
+              <span><kbd>E</kbd> 欢呼</span>
+              <span><kbd>R</kbd> 待机</span>
+            </div>
+            <p class="touch-note">触屏：舞台左下 <b>◀ ▶</b> 奔跑、右下 <b>跳</b>；动作按钮直接点按。</p>
+          </section>
+
+          <section class="panel-section check-section" aria-label="模块自检">
+            <div class="section-head">
+              <h2>模块自检</h2>
+              <span id="check-note">全部通过</span>
+            </div>
+            <div class="check-grid">
+              <div class="check-cell"><span>皮肤参数</span><strong id="check-skins">3 / 3</strong></div>
+              <div class="check-cell"><span>动作状态</span><strong id="check-actions">6 / 6</strong></div>
+              <div class="check-cell"><span>运行时依赖</span><strong>0</strong></div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="./preview/trae-character-preview.js"></script>
+  </body>
+</html>
