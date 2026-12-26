@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>像素背景模块 · 独立预览 | Trae 攀岩</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg: #080d1c;
+      --panel: #0f1730;
+      --panel-2: #131d3a;
+      --line: rgba(140, 168, 230, 0.2);
+      --text: #e8eeff;
+      --muted: #93a4cc;
+      --accent: #ffd166;
+      --accent-ink: #1c1606;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh;
+      padding: 14px 20px 12px;
+      color: var(--text);
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      background:
+        radial-gradient(1100px 480px at 12% -10%, rgba(63, 159, 224, 0.2), transparent 62%),
+        radial-gradient(900px 420px at 92% 0%, rgba(134, 169, 76, 0.12), transparent 60%),
+        var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .logo {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 800;
+      font-size: 19px;
+      flex: none;
+    }
+    .titles h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; line-height: 1.25; }
+    .titles p { margin: 1px 0 0; font-size: 12px; color: var(--muted); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chips span {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(19, 29, 58, 0.75);
+      color: #c7d5f5;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .stage-card {
+      padding: 10px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(19, 29, 58, 0.92), rgba(12, 19, 40, 0.92));
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.42);
+    }
+    .stage {
+      display: flex;
+      justify-content: center;
+      overflow: auto;
+      border-radius: 10px;
+      background: #0a1024;
+    }
+    #bg {
+      display: block;
+      width: 960px;
+      height: 540px;
+      flex: none;
+      border-radius: 8px;
+      background: #3f9fe0;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+    }
+    body.zoom2 #bg { width: 1920px; height: 1080px; border-radius: 0; }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 10px 14px;
+      flex-wrap: wrap;
+      padding: 10px 4px 2px;
+    }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 38px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: border-color 0.15s, background 0.15s, transform 0.05s;
+    }
+    button:hover { border-color: rgba(255, 209, 102, 0.55); }
+    button:active { transform: translateY(1px); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button[aria-pressed="true"] {
+      border-color: rgba(255, 209, 102, 0.75);
+      background: rgba(255, 209, 102, 0.14);
+      color: #ffe6a8;
+    }
+    button kbd {
+      padding: 1px 5px;
+      border-radius: 5px;
+      border: 1px solid rgba(147, 164, 204, 0.4);
+      background: rgba(8, 13, 28, 0.6);
+      color: var(--muted);
+      font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .slider {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 0 4px;
+      font-size: 13px;
+      color: #c7d5f5;
+    }
+    .slider input { width: 150px; accent-color: var(--accent); }
+    .slider output {
+      min-width: 34px;
+      text-align: right;
+      font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--accent);
+    }
+    .meter {
+      margin-left: auto;
+      font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: 1.05fr 1.25fr 1.15fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .card {
+      padding: 10px 12px 11px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 48, 0.82);
+      min-width: 0;
+    }
+    .card h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+      font-size: 13px;
+      letter-spacing: 0.3px;
+    }
+    .card h2 em {
+      font-style: normal;
+      font-weight: 500;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .swatch { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .swatch i {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      border-radius: 6px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+    }
+    .swatch span { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+    .swatch b { font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .swatch code {
+      font: 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--muted);
+    }
+    .layers {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12px;
+      line-height: 1.62;
+      color: #c7d5f5;
+    }
+    .layers b { color: #fff; font-weight: 600; }
+    .card pre {
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(6, 10, 24, 0.78);
+      border: 1px solid rgba(140, 168, 230, 0.14);
+      overflow: auto;
+    }
+    .card pre code {
+      font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #cfe0ff;
+      white-space: pre;
+    }
+    .card pre code .c { color: #7e90b8; }
+    .card pre code .k { color: #ffd166; }
+    .card pre code .s { color: #a6d47a; }
+    @media (max-width: 1020px) {
+      body { padding: 10px 10px 14px; }
+      .chips { display: none; }
+      .cards { grid-template-columns: 1fr; }
+      #bg { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+      body.zoom2 #bg { width: 1920px; height: 1080px; }
+      .slider input { width: 120px; }
+      .meter { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">T</span>
+      <div class="titles">
+        <h1>Trae 攀岩 · 像素背景模块</h1>
+        <p>独立预览 · 对齐官方 PPT 视觉语言 · 不改 src/main.js / prototype</p>
+      </div>
+    </div>
+    <div class="chips" aria-hidden="true">
+      <span>960×540 逻辑分辨率</span>
+      <span>8 色板</span>
+      <span>Bayer 抖动</span>
+      <span>固定种子</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage-card">
+      <div class="stage" id="stage">
+        <canvas id="bg" width="960" height="540" aria-label="像素风远山云海背景预览"></canvas>
+      </div>
+      <div class="bar">
+        <div class="btns">
+          <button id="btn-pause" type="button" aria-pressed="false">暂停<kbd>Space</kbd></button>
+          <button id="btn-platforms" type="button" aria-pressed="true">示例平台：开<kbd>P</kbd></button>
+          <button id="btn-scale" type="button" aria-pressed="false">像素缩放 1×<kbd>X</kbd></button>
+        </div>
+        <label class="slider">横向视差
+          <input id="scroll" type="range" min="0" max="800" step="4" value="0" aria-label="横向视差滚动量" />
+          <output id="scroll-out">0</output>
+        </label>
+        <div class="meter"><span id="fps">--</span> FPS · t=<span id="clock">0.0</span>s</div>
+      </div>
+    </section>
+
+    <section class="cards">
+      <article class="card">
+        <h2>色板 <em>8 色 · 抖动过渡</em></h2>
+        <div class="swatches" id="swatches"></div>
+      </article>
+      <article class="card">
+        <h2>图层顺序 <em>由远到近</em></h2>
+        <ol class="layers">
+          <li><b>天空</b> #3F9FE0 → #BFE4FF 抖动渐变 + 白色半调圆点</li>
+          <li><b>远山 ×3</b> 蓝灰到浅蓝，固定种子周期噪声，视差 0.05 / 0.09 / 0.15</li>
+          <li><b>云带 ×3</b> 横向可平铺，缓慢左飘 3 / 6 / 8 px/s</li>
+          <li><b>岩石山体</b> 奶白 / 浅灰 + 草绿，三段台阶对齐攀爬平台</li>
+          <li><b>云海前带</b> 10 px/s，遮住山脚并托起山体</li>
+        </ol>
+      </article>
+      <article class="card">
+        <h2>接入方式 <em>零依赖 ES Module</em></h2>
+<pre><code><span class="k">import</span> { createBackground } <span class="k">from</span> <span class="s">"./src/background.js"</span>;
+
+<span class="k">const</span> bg = createBackground({ seed: <span class="s">20261226</span> });
+<span class="c">// 每帧在平台 / 角色之前绘制</span>
+bg.draw(ctx, time, { scrollX: cam.x });
+<span class="c">// 台阶对齐：平台吸附到岩石表面</span>
+<span class="k">const</span> y = bg.getSurfaceY(x, cam.x);</code></pre>
+      </article>
+    </section>
+  </main>
+
+  <script type="module">
+    import { createBackground, BG_PALETTE, bayer } from "./src/background.js";
+
+    const SWATCH_NAMES = {
+      skyDeep: "天蓝深",
+      skyLight: "天蓝浅",
+      cloud: "云白",
+      haze: "远山浅",
+      ridge: "远山深",
+      rockLight: "奶白岩",
+      rockShade: "浅灰岩",
+      grass: "草绿",
+    };
+
+    // --- 色板展示 ---
+    const swatchHost = document.getElementById("swatches");
+    for (const [key, hex] of Object.entries(BG_PALETTE)) {
+      const item = document.createElement("div");
+      item.className = "swatch";
+      const chip = document.createElement("i");
+      chip.style.background = hex;
+      const text = document.createElement("span");
+      const name = document.createElement("b");
+      name.textContent = SWATCH_NAMES[key] || key;
+      const code = document.createElement("code");
+      code.textContent = hex;
+      text.append(name, code);
+      item.append(chip, text);
+      swatchHost.append(item);
+    }
+
+    // --- 像素工具（仅预览叠层用） ---
+    function packHex(hex) {
+      const v = parseInt(hex.slice(1), 16);
+      return ((255 << 24) | ((v & 255) << 16) | (((v >> 8) & 255) << 8) | ((v >> 16) & 255)) >>> 0;
+    }
+
+    // 示例攀爬平台：按 bg.layout.ledges 吸附到岩石台阶（仅预览叠层，不属于背景模块）
+    function buildPlatformOverlay(bg) {
+      const w = bg.layout.rockWidth;
+      const h = bg.height;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const octx = canvas.getContext("2d");
+      const img = octx.createImageData(w, h);
+      const px = new Uint32Array(img.data.buffer);
+      const cream = packHex(bg.palette.rockLight);
+      const white = packHex(bg.palette.cloud);
+      const shade = packHex(bg.palette.rockShade);
+      const ridge = packHex(bg.palette.ridge);
+      const grass = packHex(bg.palette.grass);
+      const put = (x, y, c) => {
+        if (x >= 0 && x < w && y >= 0 && y < h) px[y * w + x] = c;
+      };
+      let seed = 0x51ab;
+      const rnd = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+
+      for (const ledge of bg.layout.ledges) {
+        const pw = Math.min(120, ledge.x1 - ledge.x0 - 12);
+        const cx = Math.floor((ledge.x0 + ledge.x1) / 2);
+        const x0 = cx - Math.floor(pw / 2);
+        const x1 = x0 + pw - 1;
+        const top = ledge.y - 4;
+        // 石板：4px 奶白顶面 → 抖动过渡 → 浅灰侧壁 → 蓝灰底边（与岩石拉开层次）
+        for (let x = x0; x <= x1; x += 1) {
+          const edge = Math.min(x - x0, x1 - x);
+          for (let k = 0; k < 12; k += 1) {
+            const y = top + k;
+            if (edge + k < 2) continue; // 切角
+            let c;
+            if (k < 4) c = cream;
+            else if (k < 6) c = bayer(x, y) < (k - 3) / 3 ? cream : shade;
+            else if (k < 9) c = shade;
+            else if (k < 10) c = bayer(x, y) < 0.5 ? shade : ridge;
+            else c = ridge;
+            put(x, y, c);
+          }
+        }
+        // 顶面高光与草皮碎点
+        for (let x = x0 + 4; x <= x1 - 4; x += 1) {
+          if (bayer(x, top) < 0.16) put(x, top, white);
+          if (bayer(x, top + 1) < 0.28) put(x, top + 1, grass);
+        }
+        // 草丛
+        const tufts = 2 + Math.floor(pw / 48);
+        for (let i = 0; i < tufts; i += 1) {
+          const tx = x0 + 8 + Math.floor(rnd() * (pw - 16));
+          const blades = 3 + Math.floor(rnd() * 3);
+          for (let b = 0; b < blades; b += 1) {
+            const bx = tx + Math.round((rnd() - 0.5) * 8);
+            const len = 4 + Math.floor(rnd() * 4);
+            const lean = Math.round((rnd() - 0.5) * 2);
+            for (let k = 0; k < len; k += 1) {
+              put(bx + Math.round((lean * k) / len), top - 1 - k, grass);
+            }
+            put(bx, top, shade);
+          }
+        }
+      }
+      octx.putImageData(img, 0, 0);
+      return canvas;
+    }
+
+    // --- 预览主循环 ---
+    const bg = createBackground({ seed: 20261226 });
+    const platformOverlay = buildPlatformOverlay(bg);
+
+    const canvas = document.getElementById("bg");
+    const ctx = canvas.getContext("2d");
+    const btnPause = document.getElementById("btn-pause");
+    const btnPlatforms = document.getElementById("btn-platforms");
+    const btnScale = document.getElementById("btn-scale");
+    const scrollInput = document.getElementById("scroll");
+    const scrollOut = document.getElementById("scroll-out");
+    const fpsOut = document.getElementById("fps");
+    const clockOut = document.getElementById("clock");
+
+    const state = {
+      paused: false,
+      showPlatforms: true,
+      zoom: 1,
+      scrollX: 0,
+      time: 0,
+    };
+
+    function renderFrame() {
+      ctx.imageSmoothingEnabled = false;
+      bg.draw(ctx, state.time, { scrollX: state.scrollX });
+      if (state.showPlatforms) {
+        ctx.drawImage(platformOverlay, -bg.getRockOffset(state.scrollX), 0);
+      }
+    }
+
+    function togglePause() {
+      state.paused = !state.paused;
+      btnPause.setAttribute("aria-pressed", String(state.paused));
+      btnPause.firstChild.textContent = state.paused ? "继续" : "暂停";
+      renderFrame();
+    }
+
+    function togglePlatforms() {
+      state.showPlatforms = !state.showPlatforms;
+      btnPlatforms.setAttribute("aria-pressed", String(state.showPlatforms));
+      btnPlatforms.firstChild.textContent = state.showPlatforms ? "示例平台：开" : "示例平台：关";
+      renderFrame();
+    }
+
+    function setZoom(zoom) {
+      state.zoom = zoom === 2 ? 2 : 1;
+      document.body.classList.toggle("zoom2", state.zoom === 2);
+      btnScale.setAttribute("aria-pressed", String(state.zoom === 2));
+      btnScale.firstChild.textContent = `像素缩放 ${state.zoom}×`;
+      renderFrame();
+    }
+
+    function setScroll(value) {
+      const v = Math.max(0, Math.min(800, Math.round(Number(value) || 0)));
+      state.scrollX = v;
+      scrollInput.value = String(v);
+      scrollOut.textContent = String(v);
+      renderFrame();
+    }
+
+    btnPause.addEventListener("click", togglePause);
+    btnPlatforms.addEventListener("click", togglePlatforms);
+    btnScale.addEventListener("click", () => setZoom(state.zoom === 1 ? 2 : 1));
+    scrollInput.addEventListener("input", () => setScroll(scrollInput.value));
+
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLButtonElement) return; // 按钮自己处理 Space / Enter
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePause();
+      } else if (e.key === "p" || e.key === "P") {
+        togglePlatforms();
+      } else if (e.key === "x" || e.key === "X") {
+        setZoom(state.zoom === 1 ? 2 : 1);
+      } else if (e.target instanceof HTMLInputElement) {
+        return; // 滑块自己处理方向键
+      } else if (e.key === "ArrowLeft") {
+        setScroll(state.scrollX - 40);
+      } else if (e.key === "ArrowRight") {
+        setScroll(state.scrollX + 40);
+      }
+    });
+
+    let last = performance.now();
+    let frames = 0;
+    let fpsTimer = 0;
+
+    function frame(now) {
+      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
+      if (!state.paused) state.time += dt;
+      renderFrame();
+      clockOut.textContent = state.time.toFixed(1);
+      frames += 1;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        fpsOut.textContent = String(Math.round(frames / fpsTimer));
+        frames = 0;
+        fpsTimer = 0;
+      }
+      requestAnimationFrame(frame);
+    }
+
+    renderFrame();
+    requestAnimationFrame(frame);
+
+    // 调试/验证钩子（不影响正常预览）
+    window.__bgPreview = {
+      bg,
+      state,
+      setTime(t) {
+        state.time = Number(t) || 0;
+        renderFrame();
+        clockOut.textContent = state.time.toFixed(1);
+      },
+      setScroll,
+      setZoom,
+      setPaused(paused) {
+        if (Boolean(paused) !== state.paused) togglePause();
+      },
+      setPlatforms(show) {
+        if (Boolean(show) !== state.showPlatforms) togglePlatforms();
+      },
+      ready: true,
+    };
+  </script>
+</body>
+</html>
