@@ -23,7 +23,7 @@ body {
   margin: 0;
   padding: 0;
   background:
-    radial-gradient(1100px 600px at 50% -10%, #1a2450 0%, rgba(7, 11, 30, 0) 70%),
+    radial-gradient(1100px 600px at 50% -10%, #1b3a6b 0%, rgba(7, 11, 30, 0) 70%),
     var(--bg);
   color: var(--text);
   font-family: "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -101,8 +101,8 @@ body {
   aspect-ratio: 960 / 600;
   border-radius: 18px;
   overflow: hidden;
-  border: 1px solid var(--line);
-  background: #060a1c;
+  border: 1px solid rgba(126, 170, 230, 0.4);
+  background: #3f9fe0;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 
@@ -113,6 +113,8 @@ body {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  /* 像素风：缩放时保持最近邻硬边，不糊 */
+  image-rendering: pixelated;
 }
 
 /* --- HUD --- */
@@ -146,9 +148,10 @@ body {
 }
 
 .hud-label {
-  color: var(--muted);
+  color: #e8f0ff;
   font-size: 11px;
   letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px rgba(5, 10, 24, 0.9);
 }
 
 .stages {
@@ -222,12 +225,19 @@ body {
 }
 
 .hud-falls {
-  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(126, 150, 220, 0.24);
+  background: rgba(8, 12, 30, 0.66);
+  color: #c6d2f5;
   font-size: 12px;
 }
 
 .hud-falls strong {
-  color: var(--text);
+  color: #ffffff;
   font-size: 14px;
 }
 
@@ -280,7 +290,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: radial-gradient(circle at 50% 40%, rgba(10, 16, 40, 0.72), rgba(4, 7, 18, 0.9));
+  background: radial-gradient(circle at 50% 40%, rgba(14, 34, 68, 0.66), rgba(6, 12, 28, 0.88));
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   overflow-y: auto;

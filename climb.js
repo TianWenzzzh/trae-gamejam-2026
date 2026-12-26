@@ -20,12 +20,15 @@ import {
   computeMedals,
 } from "./climb-core.js";
 import { createClimbInput } from "./climb-input.js";
+import { createBackground, BG_PALETTE, BG_HEIGHT, bayer } from "./src/background.js";
+import { TraeCharacter } from "./src/trae-character.js";
 
 // --- 画布与物理常量 ---
 const W = 960;
 const H = 600;
 const WORLD_W = 3100;
 const WORLD_H = 1400;
+const HERO_SCALE = 2; // TraeCharacter 40×40 逻辑网格 → 80×80 最近邻放大
 
 const GRAVITY = 1600;
 const RUN_SPEED = 270;
@@ -82,6 +85,8 @@ const LEVEL = {
 // --- DOM ---
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
+// 背景模块（静态图层只在启动时烘焙一次，每帧只做整数坐标 drawImage）
+const bg = createBackground({ seed: 20261226 });
 const ui = {
   timer: document.getElementById("hud-timer"),
   falls: document.getElementById("hud-falls"),
@@ -248,8 +253,11 @@ const game = {
   },
 };
 
+// 像素主角（仅表现层：皮肤 / 动作 / 朝向，不参与物理与判定）
+const hero = new TraeCharacter({ skin: "hero", scale: HERO_SCALE });
+
 // 调试 / 自动化验证用的只读句柄（不影响玩法）
-window.__traeClimb = { game, cam, LEVEL, W, H, ARM_LENGTH };
+window.__traeClimb = { game, cam, LEVEL, W, H, ARM_LENGTH, hero, bg };
 
 // --- 小工具 ---
 function approach(value, target, delta) {
@@ -302,7 +310,7 @@ function dust(x, y, count = 3, dir = 0) {
       life: 0.22 + game.rng() * 0.2,
       maxLife: 0.42,
       size: 2.5 + game.rng() * 2.5,
-      color: "rgba(170, 190, 235, 0.55)",
+      color: "rgba(241, 234, 219, 0.85)",
       gravity: -10,
     });
   }
@@ -326,6 +334,9 @@ function startRun() {
   game.checkpointActive = false;
   game.checkpoint = { x: LEVEL.start.x, y: LEVEL.start.y, holdIndex: 0 };
   game.player = createPlayer();
+  hero.setAction("idle");
+  hero.facing = 1;
+  hero.time = 0;
   for (const hold of game.holds) hold.used = false;
   game.pull = null;
   game.slide = null;
@@ -356,6 +367,7 @@ function finishRun() {
   const p = game.player;
   p.vx = 0;
   p.vy = 0;
+  hero.play("cheer", 30);
   game.medalResults = computeMedals({
     finished: true,
     falls: game.falls,
@@ -385,6 +397,7 @@ function fail() {
   p.grounded = false;
   p.squash = 0;
   game.armSnap = 0;
+  hero.play("hit", 0.7);
 
   const fromX = clamp(p.x, 0, WORLD_W);
   const fromY = Math.min(p.y, WORLD_H + 30);
@@ -590,6 +603,8 @@ function startGrab(hold) {
   p.vy = 0;
   p.squash = -0.2;
   p.facing = 1;
+  hero.facing = 1;
+  hero.play("cheer", 0.42);
   hold.used = true;
   game.grabs += 1;
   game.armSnap = 0;
@@ -766,6 +781,7 @@ function updateFx(dt) {
 
 function update(dt) {
   game.time += dt;
+  hero.update(dt);
   if (input.consumeMute()) toggleMute();
   if (input.consumeRestart()) {
     startRun();
@@ -773,6 +789,7 @@ function update(dt) {
   }
 
   if (game.state === "ready") {
+    hero.setMotion({ vx: 0, vy: 0, grounded: true });
     updateFx(dt);
     updateCamera(dt);
     updateAim();
@@ -805,6 +822,8 @@ function update(dt) {
   checkProgress();
   updateStage();
   updateFx(dt);
+  // 表现层只读运动状态：vx / vy / grounded → idle / run / jump / fall（抓握 / 滑落的锁定动作不被打断）
+  hero.setMotion({ vx: p.vx, vy: p.vy, grounded: p.grounded });
   syncTimer();
 }
 
@@ -850,92 +869,89 @@ function syncHud() {
   syncMedals();
 }
 
-// --- 渲染：背景 ---
-const stars = [];
-for (let i = 0; i < 90; i += 1) {
-  stars.push({
-    x: (i * 197.3 + 41) % W,
-    y: (i * 83.7 + 23) % (H * 0.62),
-    r: 0.6 + ((i * 7) % 5) * 0.28,
-    phase: i * 0.7,
-  });
+// --- 渲染：背景（三层视差：远山 / 云海 / 奶白岩石，按相机位置滚动） ---
+const BG_BASE_CAM_Y = WORLD_H - H; // 山脚：相机最低点
+const BG_TOP_CAM_Y = 114; // 山顶：相机最高点附近
+const BG_VERTICAL_SHIFT = 96; // 登高时背景整体下移（8 的倍数，与天空半调点阵对齐），露出更多天空
+const BG_EXTRA_H = H - BG_HEIGHT; // 画布 600 比背景模块 540 高 60px
+// 相机横向行程 2140px，给背景一个统一的滚动缩放，让岩石视差余量正好铺满整段关卡
+const BG_SCROLL_SCALE =
+  (bg.layout.rockWidth - bg.width) / (bg.parallax.rock * (WORLD_W - W));
+
+function hexRgb(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 
-function drawRidge(factor, baseY, amp, freq, seed, color) {
-  const offset = cam.x * factor;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(-10, H + 10);
-  for (let sx = -10; sx <= W + 10; sx += 20) {
-    const wx = sx + offset;
-    const h =
-      Math.sin(wx * freq + seed) * amp +
-      Math.sin(wx * freq * 2.37 + seed * 1.9) * amp * 0.42 +
-      Math.sin(wx * freq * 0.53 + seed * 0.7) * amp * 0.55;
-    ctx.lineTo(sx, baseY - Math.abs(h) * 0.9 - 10);
-  }
-  ctx.lineTo(W + 10, H + 10);
-  ctx.closePath();
-  ctx.fill();
+function makePixelStrip(w, h, paint) {
+  const strip = document.createElement("canvas");
+  strip.width = w;
+  strip.height = h;
+  const sctx = strip.getContext("2d");
+  const img = sctx.createImageData(w, h);
+  paint(img.data);
+  sctx.putImageData(img, 0, 0);
+  return strip;
 }
+
+// 顶部天空续接条：同色板 + 同相位半调圆点，背景下移时无缝盖住上方空隙
+const skyTopStrip = makePixelStrip(W, 120, (data) => {
+  const deep = hexRgb(BG_PALETTE.skyDeep);
+  for (let y = 0; y < 120; y += 1) {
+    const rowOffset = ((y >> 3) & 1) << 2;
+    for (let x = 0; x < W; x += 1) {
+      let [r, g, b] = deep;
+      if (((x + rowOffset) & 7) < 2 && (y & 7) < 2) {
+        const a = 0.24 * (0.82 + 0.18 * (1 - x / W));
+        r = Math.round(r + (255 - r) * a);
+        g = Math.round(g + (255 - g) * a);
+        b = Math.round(b + (255 - b) * a);
+      }
+      const o = (y * W + x) * 4;
+      data[o] = r;
+      data[o + 1] = g;
+      data[o + 2] = b;
+      data[o + 3] = 255;
+    }
+  }
+});
+
+// 底部续接条：背景模块最底行是前景云海的纯白，向下 60px 用同色系白→蓝灰抖动续接
+const cloudStrip = makePixelStrip(W, BG_EXTRA_H, (data) => {
+  const white = hexRgb(BG_PALETTE.cloud);
+  const haze = hexRgb(BG_PALETTE.haze);
+  for (let y = 0; y < BG_EXTRA_H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const c = 1 - y * 0.0095 > bayer(x, y) ? white : haze;
+      const o = (y * W + x) * 4;
+      data[o] = c[0];
+      data[o + 1] = c[1];
+      data[o + 2] = c[2];
+      data[o + 3] = 255;
+    }
+  }
+});
 
 function drawBackground(time) {
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#060a1c");
-  sky.addColorStop(0.45, "#131b40");
-  sky.addColorStop(0.78, "#2a2452");
-  sky.addColorStop(1, "#3d2c58");
-  ctx.fillStyle = sky;
+  const scrollX = cam.x * BG_SCROLL_SCALE;
+  // 相机越低（cam.y 越大）越靠山脚；登高时背景下移、露出更多天空
+  const k = clamp((BG_BASE_CAM_Y - cam.y) / (BG_BASE_CAM_Y - BG_TOP_CAM_Y), 0, 1);
+  const offsetY = Math.round(k * BG_VERTICAL_SHIFT);
+
+  ctx.fillStyle = BG_PALETTE.skyDeep;
   ctx.fillRect(0, 0, W, H);
+  if (offsetY > 0) ctx.drawImage(skyTopStrip, 0, 120 - offsetY, W, offsetY, 0, 0, W, offsetY);
 
-  for (const star of stars) {
-    const x = (((star.x - cam.x * 0.04) % W) + W) % W;
-    const alpha = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(time * 1.6 + star.phase));
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#dfe9ff";
-    ctx.beginPath();
-    ctx.arc(x, star.y, star.r, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.save();
+  ctx.translate(0, offsetY);
+  bg.draw(ctx, time, { scrollX });
+  ctx.restore();
+
+  const gapTop = BG_HEIGHT + offsetY;
+  if (gapTop < H) {
+    const gap = H - gapTop;
+    ctx.drawImage(cloudStrip, 0, 0, W, gap, 0, gapTop, W, gap);
   }
-  ctx.globalAlpha = 1;
-
-  // 月亮
-  const mx = W * 0.78;
-  const my = H * 0.17;
-  const moonGlow = ctx.createRadialGradient(mx, my, 8, mx, my, 120);
-  moonGlow.addColorStop(0, "rgba(255, 240, 200, 0.35)");
-  moonGlow.addColorStop(1, "rgba(255, 240, 200, 0)");
-  ctx.fillStyle = moonGlow;
-  ctx.beginPath();
-  ctx.arc(mx, my, 120, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#ffeec2";
-  ctx.beginPath();
-  ctx.arc(mx, my, 34, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "rgba(220, 196, 150, 0.35)";
-  ctx.beginPath();
-  ctx.arc(mx - 10, my - 6, 7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(mx + 12, my + 9, 5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(mx + 4, my - 15, 4, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 远山三层视差
-  const horizon = H * 0.62 + (800 - cam.y) * 0.12;
-  drawRidge(0.1, horizon + 40, 92, 0.0022, 1.7, "#1a2350");
-  drawRidge(0.22, horizon + 100, 118, 0.0031, 4.2, "#141c40");
-  drawRidge(0.36, horizon + 160, 86, 0.0048, 8.9, "#0f1634");
-
-  // 底部薄雾
-  const fog = ctx.createLinearGradient(0, H - 170, 0, H);
-  fog.addColorStop(0, "rgba(60, 74, 140, 0)");
-  fog.addColorStop(1, "rgba(60, 74, 140, 0.28)");
-  ctx.fillStyle = fog;
-  ctx.fillRect(0, H - 170, W, 170);
 }
 
 // --- 渲染：世界装饰 ---
@@ -947,18 +963,18 @@ function drawSign(x, groundY, text) {
   const boardH = 28;
   const boardX = x;
   const boardY = groundY - 90;
-  // 木桩
-  ctx.fillStyle = "#2c3658";
+  // 木桩（蓝灰）
+  ctx.fillStyle = "#6d90be";
   roundRectPath(boardX + boardW / 2 - 3, boardY + boardH - 2, 6, 64, 3);
   ctx.fill();
-  // 木牌
-  ctx.fillStyle = "rgba(16, 22, 48, 0.92)";
+  // 木牌：奶白底 + 蓝灰描边 + 深色字，日间背景下可读
+  ctx.fillStyle = "rgba(241, 234, 219, 0.96)";
   roundRectPath(boardX, boardY, boardW, boardH, 8);
   ctx.fill();
-  ctx.strokeStyle = "rgba(126, 150, 220, 0.55)";
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "#6d90be";
+  ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.fillStyle = "#dbe5ff";
+  ctx.fillStyle = "#29231f";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, boardX + boardW / 2, boardY + boardH / 2 + 1);
@@ -966,30 +982,6 @@ function drawSign(x, groundY, text) {
 }
 
 function drawDecor() {
-  // 攀岩段后方的岩壁剪影
-  ctx.fillStyle = "#0b1128";
-  ctx.beginPath();
-  ctx.moveTo(1750, WORLD_H);
-  ctx.lineTo(1790, 1000);
-  ctx.lineTo(1930, 1000);
-  ctx.lineTo(1955, 780);
-  ctx.lineTo(2105, 780);
-  ctx.lineTo(2120, 560);
-  ctx.lineTo(2350, 560);
-  ctx.lineTo(2440, WORLD_H);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = "rgba(120, 145, 210, 0.12)";
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 7; i += 1) {
-    const x = 1830 + i * 78;
-    ctx.beginPath();
-    ctx.moveTo(x, 1040 - (i % 3) * 60);
-    ctx.lineTo(x - 26, 1320 - (i % 2) * 80);
-    ctx.stroke();
-  }
-
   // 三段路牌（占位）
   drawSign(64, 1300, "① 山脚跑跳");
   drawSign(1588, 1240, "② 岩壁抓握");
@@ -1008,8 +1000,8 @@ function drawPlatform(plat) {
   ctx.fillStyle = "rgba(5, 8, 20, 0.55)";
   ctx.fillRect(x + 5, y + h - 6, w - 10, 6);
 
-  const topColor = plat.tone === "summit" ? "#dbe8ff" : plat.tone === "ledge" ? "#8b9cc4" : "#3f8f78";
-  const topLight = plat.tone === "summit" ? "#ffffff" : plat.tone === "ledge" ? "#c3d1ee" : "#66c79b";
+  const topColor = plat.tone === "summit" ? "#ffd166" : plat.tone === "ledge" ? "#e6dfcf" : "#4a9b74";
+  const topLight = plat.tone === "summit" ? "#fff3c4" : plat.tone === "ledge" ? "#fffaf0" : "#8fe0b0";
   ctx.fillStyle = topColor;
   roundRectPath(x, y - 3, w, 12, 6);
   ctx.fill();
@@ -1080,7 +1072,7 @@ function drawFlagPole(x, y, time, opts) {
   ctx.fillStyle = "#2b3558";
   roundRectPath(x - 9, y - 5, 18, 7, 3);
   ctx.fill();
-  ctx.strokeStyle = "#dfe7ff";
+  ctx.strokeStyle = "#33406b";
   ctx.lineWidth = 4;
   ctx.lineCap = "round";
   ctx.beginPath();
@@ -1333,34 +1325,8 @@ function armElbow(sx, sy, hx, hy) {
   return { x: mx + nx * bend, y: my + ny * bend };
 }
 
-function drawLeg(hipX, hipY, footX, footY) {
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#0b1026";
-  ctx.lineWidth = 9;
-  ctx.beginPath();
-  ctx.moveTo(hipX, hipY);
-  ctx.lineTo(footX, footY);
-  ctx.stroke();
-  ctx.strokeStyle = "#cfd8ee";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(hipX, hipY);
-  ctx.lineTo(footX, footY);
-  ctx.stroke();
-  ctx.fillStyle = "#0b1026";
-  ctx.beginPath();
-  ctx.arc(footX, footY, 7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#5ce1e6";
-  ctx.beginPath();
-  ctx.arc(footX, footY, 4.6, 0, Math.PI * 2);
-  ctx.fill();
-}
-
 function drawPlayer(time) {
   const p = game.player;
-  const x = p.x;
-  const y = p.y;
   const shoulder = getShoulder(p);
   const aim = game.aim;
 
@@ -1388,113 +1354,33 @@ function drawPlayer(time) {
   ctx.save();
   if (sliding) ctx.globalAlpha = 0.55 + 0.35 * Math.sin(time * 40);
 
-  // 手臂（画在身体后面）
+  // P2 抓握手臂（画在角色后面）
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const elbow = armElbow(shoulder.x, shoulder.y, handX, handY);
-  ctx.strokeStyle = "#0b1026";
+  ctx.strokeStyle = "#29231f";
   ctx.lineWidth = 11;
   ctx.beginPath();
   ctx.moveTo(shoulder.x, shoulder.y);
   ctx.quadraticCurveTo(elbow.x, elbow.y, handX, handY);
   ctx.stroke();
-  ctx.strokeStyle = handTaut ? "#ffb48f" : "#f4efe2";
+  ctx.strokeStyle = handTaut ? "#ffb48f" : "#f4f1ea";
   ctx.lineWidth = 6.5;
   ctx.beginPath();
   ctx.moveTo(shoulder.x, shoulder.y);
   ctx.quadraticCurveTo(elbow.x, elbow.y, handX, handY);
   ctx.stroke();
 
-  // 拉拽时身体朝岩点倾斜
-  let tilt = 0;
-  if (p.mode === "pulling" && game.pull) {
-    tilt = clamp((game.pull.hold.x - x) / 140, -0.22, 0.22);
-  }
-  ctx.translate(x, y);
-  ctx.rotate(tilt);
-
-  // 腿
-  let footA = { x: -8, y: 0 };
-  let footB = { x: 8, y: 0 };
-  if (p.mode === "pulling") {
-    footA = { x: -9, y: -4 + Math.sin(time * 26) * 2 };
-    footB = { x: 9, y: -8 + Math.cos(time * 26) * 2 };
-  } else if (sliding) {
-    footA = { x: -10, y: -8 };
-    footB = { x: 10, y: -6 };
-  } else if (!p.grounded) {
-    const rising = p.vy < 0;
-    footA = { x: -10, y: rising ? -4 : -2 };
-    footB = { x: 11, y: rising ? -12 : -8 };
-  } else if (Math.abs(p.vx) > 30) {
-    const swing = Math.sin(p.runPhase);
-    const liftA = Math.max(0, Math.cos(p.runPhase));
-    const liftB = Math.max(0, -Math.cos(p.runPhase));
-    footA = { x: -7 + swing * 11, y: -liftA * 6 };
-    footB = { x: 7 - swing * 11, y: -liftB * 6 };
-  }
-  drawLeg(-6, -13, footA.x, footA.y);
-  drawLeg(6, -13, footB.x, footB.y);
-
-  // 身体（带起跳 / 落地挤压拉伸）
-  const squash = p.squash || 0;
-  const bodyH = 38 * (1 - squash * 0.18);
-  const bodyW = 32 * (1 + squash * 0.14);
-  const bodyTop = -8 - bodyH;
-  ctx.fillStyle = "#0b1026";
-  roundRectPath(-bodyW / 2 - 2.5, bodyTop - 2.5, bodyW + 5, bodyH + 5, 14);
-  ctx.fill();
-  const bodyGrad = ctx.createLinearGradient(0, bodyTop, 0, -8);
-  bodyGrad.addColorStop(0, "#fffaf0");
-  bodyGrad.addColorStop(1, "#ddd5c2");
-  ctx.fillStyle = bodyGrad;
-  roundRectPath(-bodyW / 2, bodyTop, bodyW, bodyH, 12);
-  ctx.fill();
-
-  // 面罩与眼睛
-  const vx = p.facing * 2;
-  ctx.fillStyle = "#0e1633";
-  roundRectPath(-10 + vx, bodyTop + 7, 20, 15, 7);
-  ctx.fill();
-  const blink = Math.sin(time * 1.3 + 0.4) > 0.97 ? 0.25 : 1;
-  ctx.fillStyle = "#5ce1e6";
-  ctx.shadowColor = "#5ce1e6";
-  ctx.shadowBlur = 8;
-  roundRectPath(-6 + vx, bodyTop + 11, 4.5, 7 * blink, 2.2);
-  ctx.fill();
-  roundRectPath(1.5 + vx, bodyTop + 11, 4.5, 7 * blink, 2.2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-
-  // 胸口 T 徽章
-  ctx.fillStyle = "#ffd166";
-  ctx.beginPath();
-  ctx.arc(0, -17, 5.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#1a1f38";
-  ctx.font = font(8);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("T", 0, -16.4);
-
-  // 天线
-  ctx.strokeStyle = "#0b1026";
-  ctx.lineWidth = 4;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(0, bodyTop);
-  ctx.lineTo(p.facing * 2, bodyTop - 9);
-  ctx.stroke();
-  ctx.strokeStyle = "#f4efe2";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(0, bodyTop);
-  ctx.lineTo(p.facing * 2, bodyTop - 9);
-  ctx.stroke();
-  ctx.fillStyle = "#ffd166";
-  ctx.beginPath();
-  ctx.arc(p.facing * 2, bodyTop - 10, 3.2, 0, Math.PI * 2);
-  ctx.fill();
+  // 像素主角：TraeCharacter（40×40 最近邻放大），落位取屏幕整数像素保持锐利
+  const sx = Math.round(p.x - cam.x);
+  const sy = Math.round(p.y - cam.y);
+  ctx.save();
+  ctx.translate(cam.x + sx, cam.y + sy);
+  hero.draw(ctx, 0, 0, {
+    shadow: p.grounded && !sliding,
+    shadowScale: 0.85,
+  });
+  ctx.restore();
   ctx.restore();
 
   // 手套（最上层）
@@ -1568,11 +1454,10 @@ function drawCursor() {
 function drawTrail() {
   for (const t of game.trail) {
     const k = clamp(t.life / t.maxLife, 0, 1);
+    const s = Math.round(16 * k + 4);
     ctx.globalAlpha = k * 0.35;
     ctx.fillStyle = "#5ce1e6";
-    ctx.beginPath();
-    ctx.arc(t.x, t.y - 24, 16 * k + 4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(Math.round(t.x - s / 2), Math.round(t.y - 24 - s / 2), s, s);
   }
   ctx.globalAlpha = 1;
 }
@@ -1580,11 +1465,10 @@ function drawTrail() {
 function drawParticles() {
   for (const pt of game.particles) {
     const k = clamp(pt.life / pt.maxLife, 0, 1);
+    const s = Math.max(2, Math.round(pt.size * (0.5 + k * 0.5)));
     ctx.globalAlpha = k;
     ctx.fillStyle = pt.color;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, pt.size * (0.5 + k * 0.5), 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(Math.round(pt.x - s / 2), Math.round(pt.y - s / 2), s, s);
   }
   ctx.globalAlpha = 1;
 }
