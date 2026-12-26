@@ -18,6 +18,10 @@ import {
   failureCopy,
   mergeFailureCallout,
   tickInvulnerability,
+  ARM_SKILL_MULT,
+  PACK_RADIUS,
+  effectiveArmLength,
+  pickTargetPack,
 } from "../climb-core.js";
 
 test("缓动函数端点正确且单调", () => {
@@ -164,4 +168,33 @@ test("tickInvulnerability 保护倒计时只减不增且不低于 0", () => {
   assert.ok(Math.abs(tickInvulnerability(RESPAWN_INVULN, 0.4) - 0.6) < 1e-9);
   assert.equal(tickInvulnerability(0.2, 0.5), 0);
   assert.equal(tickInvulnerability(1, -1), 1);
+});
+
+test("effectiveArmLength 未持长臂为原臂长，持有后为 1.35 倍", () => {
+  assert.equal(ARM_SKILL_MULT, 1.35);
+  assert.equal(effectiveArmLength(false), ARM_LENGTH);
+  assert.equal(effectiveArmLength(), ARM_LENGTH);
+  assert.ok(Math.abs(effectiveArmLength(true) - ARM_LENGTH * 1.35) < 1e-9);
+
+  // 原来够不到的岩点（距离 200），持有长臂后进入可抓范围
+  const shoulder = { x: 0, y: 0 };
+  const hold = { id: "X", x: 0, y: -200, used: false };
+  const cursor = { x: 0, y: -200 };
+  assert.equal(pickTargetHold([hold], shoulder, cursor, effectiveArmLength(false), GRAB_RADIUS), null);
+  assert.equal(pickTargetHold([hold], shoulder, cursor, effectiveArmLength(true), GRAB_RADIUS)?.id, "X");
+});
+
+test("pickTargetPack 只返回半径内最近的未拾取技能包", () => {
+  const packs = [
+    { id: "long-arm", x: 1350, y: 1195, picked: false },
+    { id: "double-jump", x: 2200, y: 545, picked: false },
+    { id: "used", x: 1360, y: 1195, picked: true },
+  ];
+  assert.equal(pickTargetPack(packs, { x: 1350, y: 1195 })?.id, "long-arm");
+  assert.equal(pickTargetPack(packs, { x: 1350 + PACK_RADIUS, y: 1195 })?.id, "long-arm");
+  assert.equal(pickTargetPack(packs, { x: 1350 + PACK_RADIUS + 1, y: 1195 }), null);
+  assert.equal(pickTargetPack(packs, { x: 2200, y: 545 })?.id, "double-jump");
+  // 已拾取的不再命中
+  assert.equal(pickTargetPack([{ id: "used", x: 1360, y: 1195, picked: true }], { x: 1360, y: 1195 }), null);
+  assert.equal(pickTargetPack(packs, { x: 0, y: 0 }), null);
 });
