@@ -1,0 +1,13 @@
+{
+  "name": "trae-gamejam-2026",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TRAE x GameJam 2026 · 团队 trae线下创作 现场组队作品",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "check": "node --check src/core.js && node --check src/input.js && node --check src/main.js && node --check scripts/dev-server.mjs",
+    "test": "node --test"
+  }
+}
