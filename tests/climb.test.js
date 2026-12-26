@@ -1,0 +1,117 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  ARM_LENGTH,
+  GRAB_RADIUS,
+  SPEED_TARGET,
+  easeOutCubic,
+  easeInOutCubic,
+  formatElapsed,
+  computeHand,
+  holdInReach,
+  nearestHold,
+  pickTargetHold,
+  aabbOverlap,
+  computeMedals,
+} from "../prototype/climb-core.js";
+
+test("缓动函数端点正确且单调", () => {
+  assert.equal(easeOutCubic(0), 0);
+  assert.equal(easeOutCubic(1), 1);
+  assert.equal(easeInOutCubic(0), 0);
+  assert.equal(easeInOutCubic(1), 1);
+  assert.equal(easeInOutCubic(0.5), 0.5);
+  assert.ok(easeOutCubic(0.5) > 0.5);
+  assert.equal(easeOutCubic(-2), 0);
+  assert.equal(easeOutCubic(3), 1);
+});
+
+test("formatElapsed 输出 m:ss.d", () => {
+  assert.equal(formatElapsed(0), "0:00.0");
+  assert.equal(formatElapsed(12.34), "0:12.3");
+  assert.equal(formatElapsed(65.5), "1:05.5");
+  assert.equal(formatElapsed(-4), "0:00.0");
+  assert.equal(formatElapsed(Number.NaN), "0:00.0");
+});
+
+test("computeHand 在臂长内跟随光标，超出则钳制在臂长末端", () => {
+  const shoulder = { x: 100, y: 100 };
+  const near = computeHand(shoulder, { x: 150, y: 100 }, 100);
+  assert.equal(near.x, 150);
+  assert.equal(near.y, 100);
+  assert.equal(near.taut, false);
+
+  const far = computeHand(shoulder, { x: 400, y: 100 }, 100);
+  assert.ok(Math.abs(Math.hypot(far.x - 100, far.y - 100) - 100) < 1e-9);
+  assert.ok(Math.abs(far.x - 200) < 1e-9);
+  assert.equal(far.taut, true);
+});
+
+test("holdInReach 以臂长为界（相切算可及）", () => {
+  const shoulder = { x: 0, y: 0 };
+  assert.equal(holdInReach(shoulder, { x: ARM_LENGTH, y: 0 }), true);
+  assert.equal(holdInReach(shoulder, { x: ARM_LENGTH + 1, y: 0 }), false);
+  assert.equal(holdInReach(shoulder, { x: 0, y: -ARM_LENGTH }), true);
+});
+
+test("pickTargetHold 需要同时满足臂长范围、光标瞄准与未使用", () => {
+  const shoulder = { x: 0, y: 0 };
+  const holds = [
+    { id: "A", x: 0, y: -100, used: false },
+    { id: "B", x: 0, y: -300, used: false },
+    { id: "C", x: 60, y: -90, used: true },
+  ];
+  // 在范围内且光标命中
+  assert.equal(pickTargetHold(holds, shoulder, { x: 5, y: -95 }, ARM_LENGTH, GRAB_RADIUS)?.id, "A");
+  // 光标离岩点太远
+  assert.equal(pickTargetHold(holds, shoulder, { x: 80, y: -95 }, ARM_LENGTH, GRAB_RADIUS), null);
+  // 在范围内但已使用
+  assert.equal(pickTargetHold(holds, shoulder, { x: 60, y: -90 }, ARM_LENGTH, GRAB_RADIUS), null);
+  // 光标命中但超出臂长（B 距离 300 > 168）
+  assert.equal(pickTargetHold(holds, shoulder, { x: 0, y: -300 }, ARM_LENGTH, GRAB_RADIUS), null);
+});
+
+test("pickTargetHold 多个候选时取离光标最近的岩点", () => {
+  const shoulder = { x: 0, y: 0 };
+  const holds = [
+    { id: "A", x: -20, y: -90, used: false },
+    { id: "B", x: 20, y: -90, used: false },
+  ];
+  assert.equal(pickTargetHold(holds, shoulder, { x: -12, y: -90 }, ARM_LENGTH, GRAB_RADIUS)?.id, "A");
+  assert.equal(pickTargetHold(holds, shoulder, { x: 14, y: -90 }, ARM_LENGTH, GRAB_RADIUS)?.id, "B");
+});
+
+test("nearestHold 只在抓握半径内返回未使用岩点", () => {
+  const holds = [
+    { id: "A", x: 0, y: 0, used: true },
+    { id: "B", x: 100, y: 0, used: false },
+  ];
+  assert.equal(nearestHold(holds, { x: 0, y: 0 }, GRAB_RADIUS), null);
+  assert.equal(nearestHold(holds, { x: 100, y: 20 }, GRAB_RADIUS)?.id, "B");
+  assert.equal(nearestHold(holds, { x: 100, y: 80 }, GRAB_RADIUS), null);
+});
+
+test("aabbOverlap 矩形相交检测", () => {
+  assert.equal(aabbOverlap(0, 0, 10, 10, 5, 5, 10, 10), true);
+  assert.equal(aabbOverlap(0, 0, 10, 10, 10, 0, 10, 10), false);
+  assert.equal(aabbOverlap(0, 0, 10, 10, 2, 2, 3, 3), true);
+});
+
+test("computeMedals 未登顶全灭，零滑落零抓空且够快则全亮", () => {
+  const none = computeMedals({ finished: false, falls: 0, whiffs: 0, elapsed: 10 });
+  assert.equal(none.length, 4);
+  assert.ok(none.every((medal) => !medal.earned));
+
+  const all = computeMedals({ finished: true, falls: 0, whiffs: 0, elapsed: SPEED_TARGET });
+  assert.ok(all.every((medal) => medal.earned));
+
+  const withFall = computeMedals({ finished: true, falls: 1, whiffs: 0, elapsed: 10 });
+  assert.equal(withFall.find((m) => m.id === "summit").earned, true);
+  assert.equal(withFall.find((m) => m.id === "no-fall").earned, false);
+  assert.equal(withFall.find((m) => m.id === "no-whiff").earned, true);
+  assert.equal(withFall.find((m) => m.id === "speed").earned, true);
+
+  const slow = computeMedals({ finished: true, falls: 0, whiffs: 2, elapsed: SPEED_TARGET + 0.1 });
+  assert.equal(slow.find((m) => m.id === "no-whiff").earned, false);
+  assert.equal(slow.find((m) => m.id === "speed").earned, false);
+});
