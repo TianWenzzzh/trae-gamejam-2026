@@ -1,13 +1,15 @@
 /**
- * trae-character-preview.js — 角色模块的独立试炼场
+ * trae-character-preview.js — 像素角色模块的独立试炼场
  *
  * 只做表现与输入演示，不承载正式玩法：
+ * - 角色是 40×40 像素网格：头部 + 两侧手臂，不画躯干 / 腿；run 用前倾 + 摆臂 + 颠动表现位移
  * - 键盘：A/D 或 ←/→ 奔跑，空格/↑ 跳跃，1/2/3 换角色，Q 受击，E 欢呼，R 待机
  * - 触屏：舞台 ◀ ▶ 按住奔跑、跳按钮起跳，面板按钮直接点按
  * - 自动读取 TraeCharacter 的 skin / action 状态同步 HUD 与自检
  */
 import {
   CHARACTER_ACTIONS,
+  PIXEL_GRID,
   SKIN_COLOR_KEYS,
   SKIN_IDS,
   TRAE_SKINS,
@@ -18,13 +20,14 @@ import {
 const W = 960;
 const H = 600;
 const BASE_Y = 530;
-const CHAR_SCALE = 2.35;
+const PIXEL_SIZE = 10; // 每个逻辑像素放大到 10px（最近邻）
+const HEAD_CENTER_OFFSET = (PIXEL_GRID - 21) * PIXEL_SIZE; // 头部中心距脚底基线
 const GRAVITY = 1700;
 const JUMP_V = 560;
-const DROP_HEIGHT = 120;
+const DROP_HEIGHT = 108;
 const MOVE_SPEED = 255;
-const MIN_X = 210;
-const MAX_X = 750;
+const MIN_X = 220;
+const MAX_X = 740;
 const MAX_PARTICLES = 180;
 const TAU = Math.PI * 2;
 
@@ -64,6 +67,7 @@ const ui = {
   liveFps: $("live-fps"),
   checkSkins: $("check-skins"),
   checkActions: $("check-actions"),
+  checkGrid: $("check-grid"),
   checkNote: $("check-note"),
 };
 
@@ -591,24 +595,24 @@ function spawnSparks(x, y, count, colors, speedMin = 80, speedMax = 300) {
 
 function spawnTakeoffFx() {
   const accent = TRAE_SKINS[state.skinId].accent;
-  spawnDust(state.x, BASE_Y + 2, -character.facing, 6, 1.15);
-  spawnDust(state.x, BASE_Y + 2, character.facing, 3, 0.7);
-  spawnRing(state.x, BASE_Y, accent, 24, 0.3, 72, 4);
+  spawnDust(state.x - character.facing * 62, BASE_Y + 2, -character.facing, 6, 1.15);
+  spawnDust(state.x + character.facing * 62, BASE_Y + 2, character.facing, 3, 0.7);
+  spawnRing(state.x, BASE_Y, accent, 34, 0.3, 92, 4.5);
 }
 
 function spawnLandFx() {
   const accent = TRAE_SKINS[state.skinId].accent;
-  spawnDust(state.x, BASE_Y + 2, -1, 5, 1.1);
-  spawnDust(state.x, BASE_Y + 2, 1, 5, 1.1);
-  spawnRing(state.x, BASE_Y, accent, 24, 0.34, 88, 4.5);
+  spawnDust(state.x - 66, BASE_Y + 2, -1, 5, 1.1);
+  spawnDust(state.x + 66, BASE_Y + 2, 1, 5, 1.1);
+  spawnRing(state.x, BASE_Y, accent, 32, 0.34, 108, 4.5);
   state.shake = Math.max(state.shake, 0.08);
 }
 
 function spawnHitFx() {
   const cx = state.x;
-  const cy = BASE_Y - state.h - 258;
-  spawnRing(cx, cy, "#ff6b5a", 42, 0.38, 125, 5.5);
-  spawnSparks(cx, cy, 16, ["#ffd166", "#ff6b5a", "#fff5e0"], 130, 460);
+  const cy = BASE_Y - state.h - HEAD_CENTER_OFFSET;
+  spawnRing(cx, cy, "#ff6b5a", 52, 0.38, 140, 6);
+  spawnSparks(cx, cy, 18, ["#ffd166", "#ff6b5a", "#fff5e0"], 140, 470);
   for (let i = 0; i < 8; i += 1) {
     const angle = (i / 8) * TAU + Math.random() * 0.5;
     const speed = 150 + Math.random() * 140;
@@ -622,7 +626,7 @@ function spawnHitFx() {
       drag: 0.8,
       life: 0.5 + Math.random() * 0.2,
       maxLife: 0.7,
-      size: 9 + Math.random() * 5,
+      size: 10 + Math.random() * 6,
       color: i % 2 === 0 ? "#ff6b5a" : "#ffd166",
       rot: Math.random() * TAU,
       vr: (Math.random() - 0.5) * 10,
@@ -632,14 +636,14 @@ function spawnHitFx() {
 
 function spawnCheerFx() {
   const cx = state.x;
-  const cy = BASE_Y - state.h - 250;
-  spawnRing(cx, cy, "#ffd166", 48, 0.5, 130, 4.5);
+  const cy = BASE_Y - state.h - HEAD_CENTER_OFFSET;
+  spawnRing(cx, cy, "#ffd166", 58, 0.5, 150, 5);
   spawnSparks(cx, cy + 20, 16, ["#ffd166", "#fff7d6", "#6ee7f9"], 90, 300);
   for (let i = 0; i < 40; i += 1) {
     const life = 1.7 + Math.random() * 0.8;
     pushParticle({
       type: "confetti",
-      x: cx + (Math.random() - 0.5) * 380,
+      x: cx + (Math.random() - 0.5) * 430,
       y: 56 + Math.random() * 140,
       vx: (Math.random() - 0.5) * 80,
       vy: 20 + Math.random() * 95,
@@ -661,8 +665,8 @@ function spawnCheerFx() {
 function spawnSwapFx(accent) {
   const cx = state.x;
   const cy = BASE_Y - state.h - 130;
-  spawnRing(cx, cy, accent, 50, 0.42, 115, 4);
-  spawnRing(cx, cy, "#ffffff", 26, 0.3, 80, 2.5);
+  spawnRing(cx, cy, accent, 56, 0.42, 125, 4);
+  spawnRing(cx, cy, "#ffffff", 30, 0.3, 88, 2.5);
   spawnSparks(cx, cy, 12, [accent, "#fff7d6"], 70, 250);
 }
 
@@ -893,7 +897,7 @@ function update(dt) {
     state.dustTimer -= dt;
     if (state.dustTimer <= 0) {
       state.dustTimer = 0.075;
-      spawnDust(state.x - character.facing * 44, BASE_Y + 2, -character.facing, 1, 0.8);
+      spawnDust(state.x - character.facing * 74, BASE_Y + 2, -character.facing, 1, 0.8);
     }
   } else {
     state.dustTimer = 0;
@@ -904,18 +908,21 @@ function update(dt) {
   syncUi();
 }
 
-function drawStageShadow(g, x, y, rx, ry, alpha) {
+/** 3 行像素投影：跟像素角色同一套块面语言，跳跃时随高度收窄变淡 */
+function drawStageShadow(g, x, y, scaleK, alpha) {
+  const bars = [
+    [26, 0],
+    [20, 7],
+    [13, 14],
+  ];
   g.save();
-  g.translate(x, y);
-  g.scale(1, ry / rx);
-  const grad = g.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx);
-  grad.addColorStop(0, `rgba(28,42,66,${alpha})`);
-  grad.addColorStop(0.62, `rgba(28,42,66,${alpha * 0.55})`);
-  grad.addColorStop(1, "rgba(28,42,66,0)");
-  g.fillStyle = grad;
-  g.beginPath();
-  g.arc(0, 0, rx, 0, TAU);
-  g.fill();
+  g.globalAlpha = clamp(alpha, 0, 1) * 0.3;
+  g.fillStyle = "#16283f";
+  for (const [width, offset] of bars) {
+    const w = Math.round(width * PIXEL_SIZE * scaleK);
+    const h = Math.max(2, Math.round(PIXEL_SIZE * 0.8 * scaleK));
+    g.fillRect(Math.round(x - w / 2), Math.round(y + offset * scaleK), w, h);
+  }
   g.restore();
 }
 
@@ -932,11 +939,11 @@ function render() {
   if (backdrop) ctx.drawImage(backdrop, 0, 0, W, H);
   drawAmbient(ctx);
 
-  const shadowK = clamp(1 - state.h / 145, 0.35, 1);
-  drawStageShadow(ctx, state.x, BASE_Y + 4, 44 + 54 * shadowK, 8 + 7 * shadowK, 0.14 + 0.26 * shadowK);
+  const shadowK = clamp(1 - state.h / 155, 0.4, 1);
+  drawStageShadow(ctx, state.x, BASE_Y + 4, 0.62 + 0.38 * shadowK, shadowK);
 
   drawParticles(ctx, "back");
-  character.draw(ctx, state.x, BASE_Y - state.h, { scale: CHAR_SCALE, shadow: false });
+  character.draw(ctx, state.x, BASE_Y - state.h, { scale: PIXEL_SIZE, shadow: false });
   drawParticles(ctx, "front");
   ctx.restore();
 
@@ -992,7 +999,10 @@ function syncUi() {
 function countValidSkins() {
   return SKIN_IDS.filter((id) => {
     const skin = TRAE_SKINS[id];
-    return Boolean(skin) && SKIN_COLOR_KEYS.every((key) => typeof skin.colors[key] === "string");
+    if (!skin || !skin.palette) return false;
+    const keysOk = SKIN_COLOR_KEYS.every((key) => /^#[0-9a-f]{6}$/i.test(skin.palette[key] ?? ""));
+    const distinct = new Set(SKIN_COLOR_KEYS.map((key) => (skin.palette[key] ?? "").toLowerCase())).size;
+    return keysOk && distinct >= 4 && distinct <= 6;
   }).length;
 }
 
@@ -1000,13 +1010,23 @@ function runSelfCheck() {
   const skinsOk = countValidSkins() === SKIN_IDS.length;
   const actionsOk =
     CHARACTER_ACTIONS.length === 6 && ["idle", "run", "jump", "fall", "hit", "cheer"].every((a) => CHARACTER_ACTIONS.includes(a));
-  const domOk = Boolean(canvas && ctx && skinButtons.length === 3 && actionButtons.length === 6);
-  return { ok: skinsOk && actionsOk && domOk && runtimeErrors === 0, skinsOk, actionsOk, domOk, runtimeErrors };
+  const gridOk = PIXEL_GRID === 40 && SKIN_COLOR_KEYS.length === 6;
+  const domOk = Boolean(canvas && ctx && skinButtons.length === 3 && actionButtons.length === 6 && ui.checkGrid);
+  return {
+    ok: skinsOk && actionsOk && gridOk && domOk && runtimeErrors === 0,
+    skinsOk,
+    actionsOk,
+    gridOk,
+    domOk,
+    grid: PIXEL_GRID,
+    runtimeErrors,
+  };
 }
 
 function refreshSelfCheckUi() {
   ui.checkSkins.textContent = `${countValidSkins()} / ${SKIN_IDS.length}`;
   ui.checkActions.textContent = `${CHARACTER_ACTIONS.length} / 6`;
+  ui.checkGrid.textContent = `${PIXEL_GRID} × ${PIXEL_GRID}`;
   const checks = runSelfCheck();
   ui.checkNote.textContent = checks.ok ? "全部通过" : "存在异常";
   ui.statusPill.classList.toggle("pill-ok", checks.ok);
@@ -1031,17 +1051,18 @@ function drawThumbnails() {
     const g = thumb.getContext("2d");
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.clearRect(0, 0, w, h);
+    // 1.5 逻辑像素 → DPR2 下正好 3 设备像素/格，缩略图保持锐利像素块
     drawTraeCharacter(g, {
       skin,
       action: "idle",
-      time: 1.15,
-      actionTime: 1.15,
-      x: 24,
-      y: 62,
-      scale: 0.35,
+      time: 0.6,
+      actionTime: 0.6,
+      x: 31,
+      y: 61,
+      scale: 1.5,
       facing: 1,
       shadow: true,
-      shadowScale: 0.95,
+      shadowScale: 1,
       shadowAlpha: 0.9,
     });
   }

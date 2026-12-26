@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070b1e" />
-    <title>TRAE Friends · 角色试炼场</title>
+    <title>TRAE Friends · 像素角色试炼场</title>
     <meta
       name="description"
-      content="TRAE x GameJam 2026 · 官方海报三人组的 2D 游戏角色模块：蓝衣主角、橙背带咖啡师、黑红围巾旗手，支持换色、多动作与实时预览。"
+      content="TRAE x GameJam 2026 · 官方海报三人组的 40×40 像素角色模块：正面显示器头 + 两侧手臂，6 色色板、最近邻放大，包含白机壳主角、橙袖咖啡师、红围巾旗手。"
     />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2310173a'/%3E%3Crect x='11' y='14' width='42' height='36' rx='8' fill='%23b0825c'/%3E%3Crect x='17' y='20' width='30' height='24' rx='5' fill='%232b211c'/%3E%3Cpath d='M25 32l4-7 4 7-4 7zM37 32l3.4-6 3.4 6-3.4 6z' fill='%23fffaf0'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'%3E%3Crect width='64' height='64' rx='12' fill='%230b1238'/%3E%3Crect x='10' y='16' width='44' height='31' fill='%23CBC5B8'/%3E%3Crect x='12' y='16' width='40' height='28' fill='%23F4F1EA'/%3E%3Crect x='18' y='22' width='28' height='17' fill='%2329231F'/%3E%3Cpath d='M26 30l4-6 4 6-4 6zM38 30l3-4.5 3 4.5-3 4.5z' fill='%23FFD36B'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="preview/trae-character-preview.css" />
   </head>
@@ -31,7 +31,7 @@
           </span>
           <span class="brand-text">
             <strong>TRAE Friends</strong>
-            <span>角色试炼场</span>
+            <span>像素角色试炼场</span>
           </span>
         </a>
         <div class="topbar-right">
@@ -43,11 +43,11 @@
 
       <section class="intro" aria-labelledby="page-title">
         <div class="intro-main">
-          <p class="eyebrow">OFFICIAL POSTER TRIO · 2D CHARACTER KIT</p>
-          <h1 id="page-title">把海报里的 <span class="grad">Trae 小人</span>，变成能跑能跳的主角</h1>
+          <p class="eyebrow">OFFICIAL POSTER TRIO · 40×40 PIXEL KIT</p>
+          <h1 id="page-title">把海报里的 <span class="grad">Trae 小人</span>，变成能跑能跳的像素主角</h1>
         </div>
         <p class="intro-copy">
-          方块显示器头、双闪光眼、TRAE 胸牌全部保留。同一套骨架与一份调色参数，换出蓝衣主角、橙背带咖啡师和黑红围巾旗手。
+          正面显示器头 + 两侧手臂，不画躯干和腿。40×40 像素网格、最近邻放大、每套 6 色色板，用整体弹跳、前倾与摆臂演完所有动作。
         </p>
       </section>
 
@@ -59,14 +59,14 @@
               width="960"
               height="600"
               tabindex="0"
-              aria-label="TRAE 小人实时动作预览：A/D 或左右方向键奔跑，空格或上方向键跳跃"
+              aria-label="TRAE 像素小人实时动作预览：A/D 或左右方向键奔跑，空格或上方向键跳跃"
             ></canvas>
 
             <div class="stage-tag stage-nameplate">
               <span class="skin-dot" aria-hidden="true"></span>
               <span class="nameplate-text">
                 <strong id="stage-skin-name">阿蓝</strong>
-                <span id="stage-skin-role">主角 · 蓝衣白裤 · TRAE 胸牌</span>
+                <span id="stage-skin-role">主角 · 白机壳蓝袖 · TRAE 胸牌</span>
               </span>
             </div>
 
@@ -98,14 +98,14 @@
           <section class="panel-section">
             <div class="section-head">
               <h2>角色皮肤</h2>
-              <span>一套参数换色 · 3 套</span>
+              <span>同一套骨架换 6 色色板 · 3 套</span>
             </div>
             <div class="skin-list" role="group" aria-label="选择角色">
               <button type="button" class="skin-card" data-skin="hero" aria-pressed="true">
                 <canvas class="skin-thumb" data-thumb="hero" width="124" height="132" aria-hidden="true"></canvas>
                 <span class="skin-copy">
                   <span class="skin-line"><strong>阿蓝</strong><em>主角</em></span>
-                  <span class="skin-tagline">蓝衣白裤 · TRAE 胸牌</span>
+                  <span class="skin-tagline">白机壳 · 蓝袖 · 胸牌挂坠</span>
                 </span>
                 <kbd>1</kbd>
               </button>
@@ -113,7 +113,7 @@
                 <canvas class="skin-thumb" data-thumb="barista" width="124" height="132" aria-hidden="true"></canvas>
                 <span class="skin-copy">
                   <span class="skin-line"><strong>小橙</strong><em>咖啡师</em></span>
-                  <span class="skin-tagline">橙背带 · 手拿咖啡</span>
+                  <span class="skin-tagline">奶白机壳 · 橙袖 · 咖啡杯</span>
                 </span>
                 <kbd>2</kbd>
               </button>
@@ -121,7 +121,7 @@
                 <canvas class="skin-thumb" data-thumb="scout" width="124" height="132" aria-hidden="true"></canvas>
                 <span class="skin-copy">
                   <span class="skin-line"><strong>墨墨</strong><em>旗手</em></span>
-                  <span class="skin-tagline">黑红围巾 · TRAE 绿旗</span>
+                  <span class="skin-tagline">炭黑机壳 · 红围巾 · TRAE 绿旗</span>
                 </span>
                 <kbd>3</kbd>
               </button>
@@ -176,9 +176,9 @@
               <span id="check-note">全部通过</span>
             </div>
             <div class="check-grid">
-              <div class="check-cell"><span>皮肤参数</span><strong id="check-skins">3 / 3</strong></div>
+              <div class="check-cell"><span>皮肤色板</span><strong id="check-skins">3 / 3</strong></div>
               <div class="check-cell"><span>动作状态</span><strong id="check-actions">6 / 6</strong></div>
-              <div class="check-cell"><span>运行时依赖</span><strong>0</strong></div>
+              <div class="check-cell"><span>像素网格</span><strong id="check-grid">40 × 40</strong></div>
             </div>
           </section>
         </aside>
