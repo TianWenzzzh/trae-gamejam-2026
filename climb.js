@@ -22,6 +22,9 @@ import {
   pickTargetHold,
   aabbOverlap,
   computeMedals,
+  PACK_RADIUS,
+  effectiveArmLength,
+  pickTargetPack,
 } from "./climb-core.js";
 import { createClimbInput } from "./climb-input.js";
 import { createBackground, BG_PALETTE, BG_HEIGHT, bayer } from "./src/background.js";
@@ -92,6 +95,47 @@ const LEVEL = {
   ],
   checkpoint: { x: 2170, y: 590, respawn: { x: 2150, y: 590 }, holdIndex: 3, halfWidth: 44 },
   finish: { x: 2900, y: 510, halfWidth: 46 },
+};
+
+// --- 可拾取技能包：P2 准星点中即拾取，不拉拽、不占抓握次数 ---
+const SKILL_PACKS = [
+  { id: "long-arm", name: "长臂", x: 1350, y: 1195, hue: 188 },
+  { id: "double-jump", name: "二段跳", x: 2200, y: 545, hue: 44 },
+];
+const PACK_FRAME = [
+  "...ooooo...",
+  "..occccco..",
+  ".occhhccco.",
+  "ochccccccco",
+  "ochccccccco",
+  "ochccccccco",
+  "ochccccccco",
+  "occccccccco",
+  ".occccccco.",
+  "..occccco..",
+  "...ooooo...",
+];
+const PACK_GLYPHS = {
+  // 长臂：向右伸长的箭头
+  "long-arm": [
+    ".......",
+    ".ww....",
+    "..ww...",
+    "wwwwwww",
+    "..ww...",
+    ".ww....",
+    ".......",
+  ],
+  // 二段跳：两层向上的箭头
+  "double-jump": [
+    "...w...",
+    "..www..",
+    ".ww.ww.",
+    "...w...",
+    "..www..",
+    ".ww.ww.",
+    ".......",
+  ],
 };
 
 // --- DOM ---
@@ -194,6 +238,15 @@ const sfx = {
     tone({ freq: 880, dur: 0.1, type: "triangle", vol: 0.055, delay: 0.09 });
     tone({ freq: 1100, dur: 0.18, type: "triangle", vol: 0.055, delay: 0.18 });
   },
+  skill: () => {
+    tone({ freq: 620, endFreq: 930, dur: 0.1, type: "triangle", vol: 0.06 });
+    tone({ freq: 930, endFreq: 1240, dur: 0.14, type: "triangle", vol: 0.055, delay: 0.08 });
+    tone({ freq: 1240, endFreq: 1560, dur: 0.16, type: "sine", vol: 0.04, delay: 0.17 });
+  },
+  doubleJump: () => {
+    tone({ freq: 520, endFreq: 820, dur: 0.09, type: "square", vol: 0.035 });
+    tone({ freq: 780, endFreq: 1180, dur: 0.1, type: "triangle", vol: 0.04, delay: 0.04 });
+  },
   finish: () => {
     const notes = [523, 659, 784, 1047, 1319];
     notes.forEach((freq, index) => {
@@ -221,6 +274,7 @@ function createPlayer() {
     mode: "normal", // normal | pulling | sliding
     coyote: COYOTE_TIME,
     jumpBuffer: 0,
+    airJumpUsed: false, // 二段跳是否已用（落地重置）
     runPhase: 0,
     squash: 0,
   };
@@ -243,6 +297,8 @@ const game = {
     tilt: -0.35 + index * 0.36,
     phase: index * 1.9,
   })),
+  packs: SKILL_PACKS.map((pack, index) => ({ ...pack, picked: false, phase: index * 1.7 })),
+  skills: { longArm: false, doubleJump: false },
   pull: null,
   slide: null,
   particles: [],
@@ -269,6 +325,7 @@ const game = {
     hand: { x: 0, y: 0, taut: false },
     targetHold: null,
     hoverHold: null,
+    packTarget: null,
     pullHold: null,
   },
 };
@@ -336,7 +393,7 @@ function bestRecordText(record) {
 game.best = readBestRecord();
 
 // 调试 / 自动化验证用的只读句柄（不影响玩法）
-window.__traeClimb = { game, cam, LEVEL, W, H, ARM_LENGTH, hero, bg, photoFriends, BEST_KEY };
+window.__traeClimb = { game, cam, LEVEL, W, H, ARM_LENGTH, effectiveArmLength, hero, bg, photoFriends, BEST_KEY };
 
 // --- 小工具 ---
 function approach(value, target, delta) {
@@ -423,6 +480,9 @@ function startRun() {
   hero.facing = 1;
   hero.time = 0;
   for (const hold of game.holds) hold.used = false;
+  for (const pack of game.packs) pack.picked = false;
+  game.skills.longArm = false;
+  game.skills.doubleJump = false;
   game.pull = null;
   game.slide = null;
   game.particles.length = 0;
@@ -597,12 +657,15 @@ function updateAim() {
   const cursor = { x: cam.x + input.pointer.x, y: cam.y + input.pointer.y };
   const normal = p.mode === "normal";
   const grabRadius = input.pointer.touch ? GRAB_RADIUS * 2.2 : GRAB_RADIUS;
+  const armLen = effectiveArmLength(game.skills.longArm);
+  const packRadius = input.pointer.touch ? PACK_RADIUS * 2.2 : PACK_RADIUS;
   const aim = game.aim;
   aim.shoulder = shoulder;
   aim.cursor = cursor;
-  aim.targetHold = normal ? pickTargetHold(game.holds, shoulder, cursor, ARM_LENGTH, grabRadius) : null;
+  aim.packTarget = normal ? pickTargetPack(game.packs, cursor, packRadius) : null;
+  aim.targetHold = normal ? pickTargetHold(game.holds, shoulder, cursor, armLen, grabRadius) : null;
   aim.hoverHold = normal ? nearestHold(game.holds, cursor, grabRadius) : null;
-  aim.hand = computeHand(shoulder, cursor, ARM_LENGTH);
+  aim.hand = computeHand(shoulder, cursor, armLen);
   aim.pullHold = game.pull ? game.pull.hold : null;
 }
 
@@ -668,6 +731,7 @@ function updatePlayerNormal(dt) {
   if (input.consumeJump()) p.jumpBuffer = JUMP_BUFFER;
   p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
   p.coyote = p.grounded ? COYOTE_TIME : Math.max(0, p.coyote - dt);
+  if (p.grounded) p.airJumpUsed = false;
 
   if (p.jumpBuffer > 0 && p.coyote > 0) {
     p.vy = -JUMP_V;
@@ -677,6 +741,15 @@ function updatePlayerNormal(dt) {
     p.squash = -0.35;
     dust(p.x, p.y, 4);
     sfx.jump();
+  } else if (p.jumpBuffer > 0 && game.skills.doubleJump && !p.airJumpUsed && !p.grounded) {
+    // 二段跳：仅拾取技能后生效，落地重置；起跳速度与一段跳相同，不改变一段跳高度
+    p.vy = -JUMP_V;
+    p.airJumpUsed = true;
+    p.jumpBuffer = 0;
+    p.squash = -0.35;
+    dust(p.x, p.y, 4);
+    burst(p.x, p.y - 18, 44, 8, 120);
+    sfx.doubleJump();
   }
 
   // 松开空格提前收力：点按小跳，按住满跳
@@ -687,6 +760,7 @@ function updatePlayerNormal(dt) {
   const wasGrounded = p.grounded;
   const impact = p.vy;
   moveAndCollide(dt);
+  if (p.grounded) p.airJumpUsed = false; // 落地即重置二段跳
 
   if (!wasGrounded && p.grounded && impact > 200) {
     p.squash = clamp(impact / 1400, 0.15, 0.5);
@@ -812,10 +886,26 @@ function updateSlide(dt) {
   }
 }
 
+function collectPack(pack) {
+  if (pack.picked) return;
+  pack.picked = true;
+  if (pack.id === "long-arm") game.skills.longArm = true;
+  else if (pack.id === "double-jump") game.skills.doubleJump = true;
+  burst(pack.x, pack.y, pack.hue, 22, 190);
+  addFloater(`获得技能 · ${pack.name}`, pack.x, pack.y - 48, `hsl(${pack.hue} 95% 74%)`);
+  game.shake = Math.max(game.shake, 0.18);
+  sfx.skill();
+}
+
 function handleClick() {
   const aim = game.aim;
-  // 触屏：落指先当移动准星，空点不记抓空；点到岩点附近才结算
-  if (input.pointer.touch && !aim.targetHold && !aim.hoverHold) return;
+  // 触屏：落指先当移动准星，空点不记抓空；点到技能包 / 岩点附近才结算
+  if (input.pointer.touch && !aim.packTarget && !aim.targetHold && !aim.hoverHold) return;
+  // 技能包：点中即拾取，不拉拽、不占抓握次数
+  if (aim.packTarget) {
+    collectPack(aim.packTarget);
+    return;
+  }
   if (aim.targetHold) {
     startGrab(aim.targetHold);
     return;
@@ -1307,7 +1397,7 @@ function drawReach(time) {
   ctx.lineWidth = 1.6;
   ctx.setLineDash([7, 9]);
   ctx.beginPath();
-  ctx.arc(0, 0, ARM_LENGTH, 0, Math.PI * 2);
+  ctx.arc(0, 0, effectiveArmLength(game.skills.longArm), 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.strokeStyle = `rgba(92, 225, 230, ${alpha + 0.12})`;
@@ -1342,9 +1432,10 @@ function drawHoldLabel(x, y, text, color) {
 function drawHolds(time) {
   const aim = game.aim;
   const shoulder = aim.shoulder;
+  const armLen = effectiveArmLength(game.skills.longArm);
   for (const hold of game.holds) {
     const { x, y } = hold;
-    const inReach = !hold.used && holdInReach(shoulder, hold, ARM_LENGTH);
+    const inReach = !hold.used && holdInReach(shoulder, hold, armLen);
     const isTarget = aim.targetHold === hold;
     const isHoverOut = aim.hoverHold === hold && !inReach;
     const isPulling = aim.pullHold === hold;
@@ -1451,6 +1542,69 @@ function drawHolds(time) {
       ctx.setLineDash([]);
       drawHoldLabel(x, y - 38, "太远 · 臂长不够", "#ff9c9c");
     }
+  }
+}
+
+/** 技能包：像素徽章 + 微光，未拾取时上下浮动；准星点中时亮圈提示 */
+function drawPacks(time) {
+  const aim = game.aim;
+  for (const pack of game.packs) {
+    if (pack.picked) continue;
+    const bob = Math.sin(time * 2.2 + pack.phase) * 5;
+    const x = pack.x;
+    const y = pack.y + bob;
+    const isTarget = aim.packTarget === pack;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 3.4 + pack.phase);
+    const mainColor = `hsl(${pack.hue} 85% 52%)`;
+    const lightColor = `hsl(${pack.hue} 95% 74%)`;
+
+    ctx.save();
+    // 微光
+    const glowR = 46 + pulse * 10;
+    const glow = ctx.createRadialGradient(x, y, 6, x, y, glowR);
+    glow.addColorStop(0, `hsla(${pack.hue}, 95%, 72%, ${0.34 + pulse * 0.16})`);
+    glow.addColorStop(1, `hsla(${pack.hue}, 95%, 72%, 0)`);
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 像素徽章（11×11 网格，每格 4px）
+    const cell = 4;
+    const ox = Math.round(x - (11 * cell) / 2);
+    const oy = Math.round(y - (11 * cell) / 2);
+    const palette = { o: "#0b1026", c: mainColor, h: lightColor, w: "#fff8e0" };
+    for (let row = 0; row < 11; row += 1) {
+      for (let col = 0; col < 11; col += 1) {
+        const ch = PACK_FRAME[row][col];
+        if (ch === ".") continue;
+        ctx.fillStyle = palette[ch];
+        ctx.fillRect(ox + col * cell, oy + row * cell, cell, cell);
+      }
+    }
+    const glyph = PACK_GLYPHS[pack.id];
+    if (glyph) {
+      for (let row = 0; row < 7; row += 1) {
+        for (let col = 0; col < 7; col += 1) {
+          if (glyph[row][col] !== "w") continue;
+          ctx.fillStyle = palette.w;
+          ctx.fillRect(ox + (col + 2) * cell, oy + (row + 2) * cell, cell, cell);
+        }
+      }
+    }
+
+    if (isTarget) {
+      const ring = 1 + 0.08 * Math.sin(time * 12);
+      ctx.strokeStyle = lightColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 31 * ring, 0, Math.PI * 2);
+      ctx.stroke();
+      drawHoldLabel(x, y - 42, `点击拾取 · ${pack.name}`, lightColor);
+    } else {
+      drawHoldLabel(x, y + 38, pack.name, lightColor);
+    }
+    ctx.restore();
   }
 }
 
@@ -1590,9 +1744,10 @@ function drawCursor() {
   if (game.state !== "playing") return;
   const aim = game.aim;
   const c = aim.cursor;
-  const isTarget = Boolean(aim.targetHold);
-  const isOut = Boolean(aim.hoverHold) && !isTarget;
-  const color = isTarget ? "#ffd166" : isOut ? "#ff8a8a" : "rgba(232, 240, 255, 0.85)";
+  const isPack = Boolean(aim.packTarget);
+  const isTarget = Boolean(aim.targetHold) || isPack;
+  const isOut = Boolean(aim.hoverHold) && !aim.targetHold && !isPack;
+  const color = isPack ? "#8ef3f6" : isTarget ? "#ffd166" : isOut ? "#ff8a8a" : "rgba(232, 240, 255, 0.85)";
 
   // 手臂被臂长拉满时，用虚线指向光标想去的方向
   if (aim.hand.taut && game.player.mode === "normal") {
@@ -1807,6 +1962,7 @@ function render(time) {
   drawFlags(time);
   drawReach(time);
   drawHolds(time);
+  drawPacks(time);
   drawTrail();
   drawPlayer(time);
   drawInvulnShield(time);

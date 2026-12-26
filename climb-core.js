@@ -13,6 +13,30 @@ export const SPEED_TARGET = 25;
 export const RESPAWN_INVULN = 1;
 /** 连续同类失败提示的合并窗口（秒） */
 export const FAILURE_MERGE_WINDOW = 1.2;
+/** 技能包「长臂」：有效臂长倍率 */
+export const ARM_SKILL_MULT = 1.35;
+/** 技能包拾取半径（P2 准星离徽章中心多近算点中） */
+export const PACK_RADIUS = 44;
+
+/** 根据是否持有「长臂」技能计算 P2 有效臂长 */
+export function effectiveArmLength(hasLongArm = false) {
+  return ARM_LENGTH * (hasLongArm ? ARM_SKILL_MULT : 1);
+}
+
+/** 选择光标可拾取的技能包：未拾取 + 落在拾取半径内，多个候选取最近 */
+export function pickTargetPack(packs, cursor, radius = PACK_RADIUS) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const pack of packs) {
+    if (pack.picked) continue;
+    const d = Math.hypot(pack.x - cursor.x, pack.y - cursor.y);
+    if (d <= radius && d < bestDist) {
+      best = pack;
+      bestDist = d;
+    }
+  }
+  return best;
+}
 
 /** 失败归因文案：whiff=抓空（P2 手没点到），fall=滑落（P1 腿没蹬上） */
 export function failureCopy(kind) {
