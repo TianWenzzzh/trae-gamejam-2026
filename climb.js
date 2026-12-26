@@ -53,6 +53,13 @@ const PULL_DURATION = 0.36;
 const SLIDE_MIN = 0.45;
 const SLIDE_MAX = 0.85;
 const CALLOUT_LIFE = 1.45; // 失败提示停留时长（秒）
+const BEST_KEY = "trae-climb-best-v1"; // 本地最佳登顶记录
+const PHOTO_CAPTION = "TRAE Friends @太原 · 在一起又一年";
+const PHOTO_FRIENDS = [
+  { skin: "hero", x: 2735 },
+  { skin: "barista", x: 2801 },
+  { skin: "scout", x: 2867 },
+];
 
 const FONT_STACK = "'Noto Sans CJK SC', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif";
 
@@ -104,6 +111,7 @@ const ui = {
   controls: document.getElementById("overlay-controls"),
   medals: document.getElementById("overlay-medals"),
   stats: document.getElementById("overlay-stats"),
+  best: document.getElementById("overlay-best"),
   hint: document.getElementById("overlay-hint"),
   button: document.getElementById("start-btn"),
   overlayMedals: Array.from(document.querySelectorAll("#overlay-medals .medal-item")),
@@ -252,6 +260,7 @@ const game = {
   shieldPing: 0,
   camAnchorY: LEVEL.start.y,
   medalResults: computeMedals({}),
+  best: null, // 最佳登顶记录 { time, medals }
   rng: mulberry32(0xc11b5),
   aim: {
     shoulder: { x: 0, y: 0 },
@@ -266,8 +275,67 @@ const game = {
 // 像素主角（仅表现层：皮肤 / 动作 / 朝向，不参与物理与判定）
 const hero = new TraeCharacter({ skin: "hero", scale: HERO_SCALE });
 
+// 登顶合影：三位 Trae Friends 并肩站在山顶（仅表现层）
+const photoFriends = PHOTO_FRIENDS.map(({ skin, x }, index) => ({
+  x,
+  character: new TraeCharacter({ skin, scale: HERO_SCALE, action: "idle" }),
+  phase: index * 0.22,
+}));
+
+// --- 最佳成绩：localStorage 读写（不可用时静默降级为无记录） ---
+function readBestRecord() {
+  try {
+    const raw = window.localStorage.getItem(BEST_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    const time = Number(data?.time);
+    const medals = Number(data?.medals);
+    if (!Number.isFinite(time) || time < 0) return null;
+    return {
+      time,
+      medals: Number.isFinite(medals) ? Math.max(0, Math.min(4, Math.round(medals))) : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeBestRecord(record) {
+  try {
+    window.localStorage.setItem(BEST_KEY, JSON.stringify(record));
+  } catch {
+    // 隐私模式 / 禁用存储时不影响游玩
+  }
+}
+
+function updateBestRecord(elapsed, medals) {
+  const prev = game.best;
+  if (!prev || elapsed < prev.time || (elapsed === prev.time && medals > prev.medals)) {
+    game.best = { time: elapsed, medals };
+    writeBestRecord(game.best);
+  }
+  return game.best;
+}
+
+/** 最佳用时格式：mm:ss.d（分钟固定两位） */
+function formatBestTime(seconds) {
+  const s = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const m = Math.floor(s / 60);
+  const rest = s - m * 60;
+  const whole = Math.floor(rest);
+  const tenth = Math.floor((rest - whole) * 10);
+  return `${String(m).padStart(2, "0")}:${String(whole).padStart(2, "0")}.${tenth}`;
+}
+
+function bestRecordText(record) {
+  if (!record) return "暂无记录";
+  return `最佳 ${formatBestTime(record.time)} · ${record.medals} 勋章`;
+}
+
+game.best = readBestRecord();
+
 // 调试 / 自动化验证用的只读句柄（不影响玩法）
-window.__traeClimb = { game, cam, LEVEL, W, H, ARM_LENGTH, hero, bg };
+window.__traeClimb = { game, cam, LEVEL, W, H, ARM_LENGTH, hero, bg, photoFriends, BEST_KEY };
 
 // --- 小工具 ---
 function approach(value, target, delta) {
@@ -397,6 +465,12 @@ function finishRun() {
     whiffs: game.whiffs,
     elapsed: game.elapsed,
   });
+  updateBestRecord(game.elapsed, game.medalResults.filter((medal) => medal.earned).length);
+  for (const friend of photoFriends) {
+    friend.character.time = friend.phase;
+    friend.character.actionTime = 0;
+    friend.character.setAction("cheer");
+  }
   game.finishFlash = 1;
   game.shake = Math.max(game.shake, 0.4);
   burst(LEVEL.finish.x, LEVEL.finish.y - 70, 46, 34, 260);
@@ -465,6 +539,7 @@ function rescueToCheckpoint() {
 
 function showOverlay(kind) {
   ui.overlay.hidden = false;
+  ui.overlay.classList.toggle("is-over", kind === "over");
   canvas.style.cursor = "default";
   if (kind === "over") {
     ui.eyebrow.textContent = "登顶成功 · 搭把手 · 一起上山";
@@ -487,6 +562,7 @@ function showOverlay(kind) {
     ui.hint.textContent = "空格 / 回车 / 点击按钮开始 · R 重开 · M 静音";
     ui.button.textContent = "开始攀登";
   }
+  syncBest();
 }
 
 // --- 更新：相机 / 瞄准 ---
@@ -839,6 +915,7 @@ function updateFx(dt) {
 function update(dt) {
   game.time += dt;
   hero.update(dt);
+  for (const friend of photoFriends) friend.character.update(dt);
   if (input.consumeMute()) toggleMute();
   if (input.consumeRestart()) {
     startRun();
@@ -917,6 +994,12 @@ function syncMedals() {
     if (name && result) name.textContent = result.label;
     if (desc && result) desc.textContent = result.desc;
   });
+}
+
+function syncBest() {
+  if (!ui.best) return;
+  ui.best.textContent = bestRecordText(game.best);
+  ui.best.classList.toggle("is-empty", !game.best);
 }
 
 function syncHud() {
@@ -1384,6 +1467,7 @@ function armElbow(sx, sy, hx, hy) {
 }
 
 function drawPlayer(time) {
+  if (game.state === "over") return; // 登顶后由山顶三人合影接管画面
   const p = game.player;
   const shoulder = getShoulder(p);
   const aim = game.aim;
@@ -1652,6 +1736,57 @@ function drawFailureCallout() {
   ctx.restore();
 }
 
+/** 登顶合影：三位 Trae Friends（hero / barista / scout）并肩站在山顶欢呼，scout 举 TRAE 绿旗 */
+function drawSummitPhoto(time) {
+  if (game.state !== "over") return;
+  const feetY = LEVEL.finish.y;
+  for (const friend of photoFriends) {
+    const sx = Math.round(friend.x - cam.x);
+    const sy = Math.round(feetY - cam.y);
+    friend.character.draw(ctx, sx, sy, { shadow: true, shadowScale: 0.85 });
+  }
+}
+
+/** 合影文案：像素牌 + TRAE 绿描边，叠在山顶合影上方，不进入左侧结算面板 */
+function drawSummitCaption() {
+  if (game.state !== "over") return;
+  ctx.save();
+  ctx.font = font(19, "900");
+  const textW = ctx.measureText(PHOTO_CAPTION).width;
+  const boxW = Math.ceil(textW) + 34;
+  const boxH = 36;
+  const cx = 756;
+  const cy = 258;
+  const x0 = cx - boxW / 2;
+  const y0 = cy - boxH / 2;
+
+  ctx.fillStyle = "rgba(8, 12, 28, 0.86)";
+  roundRectPath(x0, y0, boxW, boxH, 6);
+  ctx.fill();
+  ctx.strokeStyle = "#8CDB3E";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 四角像素钉
+  ctx.fillStyle = "#ffd166";
+  for (const [px, py] of [
+    [x0 + 4, y0 + 4],
+    [x0 + boxW - 8, y0 + 4],
+    [x0 + 4, y0 + boxH - 8],
+    [x0 + boxW - 8, y0 + boxH - 8],
+  ]) {
+    ctx.fillRect(px, py, 4, 4);
+  }
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(4, 8, 20, 0.7)";
+  ctx.fillText(PHOTO_CAPTION, cx + 1, cy + 2);
+  ctx.fillStyle = "#fff7e0";
+  ctx.fillText(PHOTO_CAPTION, cx, cy + 1);
+  ctx.restore();
+}
+
 function render(time) {
   ctx.save();
   if (game.shake > 0) {
@@ -1677,6 +1812,8 @@ function render(time) {
 
   drawScreenFx();
   ctx.restore();
+  drawSummitPhoto(time);
+  drawSummitCaption();
   drawFailureCallout();
 }
 
