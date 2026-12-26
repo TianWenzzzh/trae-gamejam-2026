@@ -13,7 +13,12 @@ import {
   pickTargetHold,
   aabbOverlap,
   computeMedals,
-} from "../prototype/climb-core.js";
+  RESPAWN_INVULN,
+  FAILURE_MERGE_WINDOW,
+  failureCopy,
+  mergeFailureCallout,
+  tickInvulnerability,
+} from "../climb-core.js";
 
 test("缓动函数端点正确且单调", () => {
   assert.equal(easeOutCubic(0), 0);
@@ -114,4 +119,49 @@ test("computeMedals 未登顶全灭，零滑落零抓空且够快则全亮", () 
   const slow = computeMedals({ finished: true, falls: 0, whiffs: 2, elapsed: SPEED_TARGET + 0.1 });
   assert.equal(slow.find((m) => m.id === "no-whiff").earned, false);
   assert.equal(slow.find((m) => m.id === "speed").earned, false);
+});
+
+test("failureCopy 区分抓空与滑落文案", () => {
+  const whiff = failureCopy("whiff");
+  const fall = failureCopy("fall");
+  assert.equal(whiff.title, "手没接住！");
+  assert.equal(fall.title, "腿没蹬上！");
+  assert.notEqual(whiff.title, fall.title);
+  assert.notEqual(whiff.hint, fall.hint);
+  assert.ok(fall.hint.includes("-3 秒"));
+});
+
+test("mergeFailureCallout 合并连续同类失败、不同类型另起一条", () => {
+  const first = mergeFailureCallout(null, "whiff", 1);
+  assert.equal(first.count, 1);
+  assert.equal(first.title, "手没接住！");
+  assert.equal(first.at, 1);
+
+  // 合并窗口内连续同类失败：只累加次数，不新增提示
+  const second = mergeFailureCallout(first, "whiff", 2.1);
+  assert.equal(second.count, 2);
+  assert.equal(second.at, 2.1);
+  assert.equal(second.title, "手没接住！");
+
+  // 超过合并窗口：重新从 1 计数
+  const late = mergeFailureCallout(second, "whiff", 2.1 + FAILURE_MERGE_WINDOW + 0.01);
+  assert.equal(late.count, 1);
+
+  // 不同类型互不合并
+  const other = mergeFailureCallout(first, "fall", 1.1);
+  assert.equal(other.kind, "fall");
+  assert.equal(other.count, 1);
+  assert.equal(other.title, "腿没蹬上！");
+
+  // 合并时可更新副提示（例如「够不到」细节）
+  const detail = mergeFailureCallout(first, "whiff", 1.2, { hint: "P2 · 够不到 · 臂长有限" });
+  assert.equal(detail.count, 2);
+  assert.equal(detail.hint, "P2 · 够不到 · 臂长有限");
+});
+
+test("tickInvulnerability 保护倒计时只减不增且不低于 0", () => {
+  assert.equal(RESPAWN_INVULN, 1);
+  assert.ok(Math.abs(tickInvulnerability(RESPAWN_INVULN, 0.4) - 0.6) < 1e-9);
+  assert.equal(tickInvulnerability(0.2, 0.5), 0);
+  assert.equal(tickInvulnerability(1, -1), 1);
 });

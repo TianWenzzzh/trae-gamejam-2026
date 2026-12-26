@@ -9,6 +9,35 @@ export const ARM_LENGTH = 168;
 export const GRAB_RADIUS = 42;
 /** 极速勋章门槛（秒，含滑落罚时） */
 export const SPEED_TARGET = 25;
+/** 重生无敌时长（秒）：掉回检查点后免疫再次滑落/抓空 */
+export const RESPAWN_INVULN = 1;
+/** 连续同类失败提示的合并窗口（秒） */
+export const FAILURE_MERGE_WINDOW = 1.2;
+
+/** 失败归因文案：whiff=抓空（P2 手没点到），fall=滑落（P1 腿没蹬上） */
+export function failureCopy(kind) {
+  if (kind === "whiff") {
+    return { kind: "whiff", title: "手没接住！", hint: "P2 · 点准亮圈岩点" };
+  }
+  return { kind: "fall", title: "腿没蹬上！", hint: "P1 · 滑回检查点 -3 秒" };
+}
+
+/**
+ * 合并连续同类失败提示：距上次同类失败不超过 window 秒时只累加次数并刷新时间，
+ * 否则生成一条新提示；不同类型互不合并。
+ */
+export function mergeFailureCallout(prev, kind, now, { window = FAILURE_MERGE_WINDOW, hint = "" } = {}) {
+  if (prev && prev.kind === kind && now - prev.at <= window) {
+    return { ...prev, count: prev.count + 1, at: now, hint: hint || prev.hint };
+  }
+  const copy = failureCopy(kind);
+  return { ...copy, hint: hint || copy.hint, count: 1, at: now };
+}
+
+/** 重生保护倒计时：只减不增，结果不小于 0 */
+export function tickInvulnerability(remaining, dt) {
+  return Math.max(0, remaining - Math.max(0, dt));
+}
 
 /** 三次缓出：用于「拉上去」与抓握反馈 */
 export function easeOutCubic(t) {
