@@ -1,5 +1,5 @@
 /**
- * climb.js — 「Trae 攀岩」双人合体手感原型（独立预览页，不改 src/main.js）
+ * climb.js — 「搭把手 · 一起上山」双人合作攀岩（P1 键盘控腿 · P2 鼠标控手）
  *
  * P1 键盘控腿：←/→ 移动，空格跳跃（跳得矮，够不到高台）
  * P2 鼠标控手：瞄准岩点，进范围亮圈，点击抓住并把身体拉上去（臂长有限）
@@ -431,7 +431,7 @@ function showOverlay(kind) {
   ui.overlay.hidden = false;
   canvas.style.cursor = "default";
   if (kind === "over") {
-    ui.eyebrow.textContent = "登顶成功 · 手感原型";
+    ui.eyebrow.textContent = "登顶成功 · 搭把手 · 一起上山";
     ui.title.textContent = "登顶成功!";
     ui.desc.textContent = `用时 ${formatElapsed(game.elapsed)}（已含滑落罚时 +${PENALTY_SECONDS} 秒 × ${game.falls}）· 抓握 ${game.grabs} 次`;
     ui.controls.hidden = true;
@@ -441,8 +441,8 @@ function showOverlay(kind) {
     ui.hint.textContent = "空格 / 回车 / 点击按钮 再来一次 · R 重开 · M 静音";
     ui.button.textContent = "再爬一次";
   } else {
-    ui.eyebrow.textContent = "TRAE x GameJam 2026 · 手感原型（独立预览页）";
-    ui.title.textContent = "Trae 攀岩 · 双人合体";
+    ui.eyebrow.textContent = "TRAE x GameJam 2026 · trae线下创作";
+    ui.title.textContent = "搭把手 · 一起上山";
     ui.desc.textContent =
       "P1 用键盘控腿跑跳，P2 用鼠标控手抓握：跳起 → 岩点亮圈 → 点击抓住 → 把身体拉上去。没抓住会滑回最近检查点并 +3 秒。";
     ui.controls.hidden = false;
