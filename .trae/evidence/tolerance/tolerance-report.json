@@ -1,0 +1,218 @@
+{
+  "url": "http://localhost:8123/",
+  "startedAt": "2026-12-26T07:23:31.711Z",
+  "checks": {
+    "whiffCopy": true,
+    "whiffKind": true,
+    "whiffMerged": true,
+    "whiffNoFallCount": true,
+    "fallCopy": true,
+    "fallKind": true,
+    "fallCounted": true,
+    "fallPenaltyKept": true,
+    "copiesDiffer": true,
+    "invulnStarted": true,
+    "invulnBlocksWhiff": true,
+    "invulnBlocksFall": true,
+    "invulnExpires": true,
+    "finished": true,
+    "grabs": true,
+    "finalFalls": true,
+    "finalWhiffs": true,
+    "consoleClean": true
+  },
+  "events": {
+    "whiff1": {
+      "whiffs": 1,
+      "falls": 0,
+      "callout": {
+        "kind": "whiff",
+        "title": "手没接住！",
+        "hint": "P2 · 点准亮圈岩点",
+        "count": 1,
+        "life": 1.4332
+      },
+      "elapsed": 0.06670000000000005
+    },
+    "whiff2": {
+      "whiffs": 2,
+      "falls": 0,
+      "callout": {
+        "kind": "whiff",
+        "title": "手没接住！",
+        "hint": "P2 · 点准亮圈岩点",
+        "count": 2,
+        "life": 1.4333000000000002
+      },
+      "elapsed": 0.2833
+    },
+    "fall": {
+      "falls": 1,
+      "whiffs": 2,
+      "callout": {
+        "kind": "fall",
+        "title": "腿没蹬上！",
+        "hint": "P1 · 滑回检查点 -3 秒",
+        "count": 1,
+        "life": 1.4333999999999996
+      },
+      "elapsed": 6.783199999999997,
+      "hero": "hit",
+      "hudFalls": "1"
+    },
+    "respawn": {
+      "respawnedInvuln": 1
+    },
+    "invulnWhiff": {
+      "invulnBefore": 0.7665999999999993,
+      "invulnAfter": 0.5665999999999991,
+      "whiffsBefore": 2,
+      "whiffsAfter": 2,
+      "callout": {
+        "kind": "fall",
+        "title": "腿没蹬上！",
+        "hint": "P1 · 滑回检查点 -3 秒",
+        "count": 1,
+        "life": 0.31679999999999947
+      },
+      "elapsedDelta": 0.2
+    },
+    "invulnFall": {
+      "invulnBeforeForce": 0.5665999999999991,
+      "fallsBefore": 1,
+      "fallsAfter": 1,
+      "elapsedDelta": 0.367,
+      "rescuedTo": {
+        "x": 140,
+        "y": 1300
+      },
+      "callout": {
+        "kind": "fall",
+        "title": "腿没蹬上！",
+        "hint": "P1 · 滑回检查点 -3 秒",
+        "count": 1,
+        "life": 0.15009999999999968
+      },
+      "invulnAfterRescue": 0.39989999999999926
+    },
+    "invulnEnded": {
+      "invuln": 0
+    },
+    "playthrough": {
+      "log": [
+        {
+          "jump": "gap1",
+          "fromX": 839,
+          "fromY": 1300
+        },
+        {
+          "jump": "step",
+          "fromX": 1154,
+          "fromY": 1300
+        },
+        {
+          "jump": "gap2",
+          "fromX": 1402,
+          "fromY": 1240
+        },
+        {
+          "grabAFrom": {
+            "x": 1726,
+            "y": 1240
+          }
+        },
+        {
+          "landedA": {
+            "x": 1832,
+            "y": 1030,
+            "grabs": 1
+          }
+        },
+        {
+          "landedB": {
+            "x": 1997,
+            "y": 810,
+            "grabs": 2
+          }
+        },
+        {
+          "landedC": {
+            "x": 2162,
+            "y": 590,
+            "grabs": 3,
+            "cp": true
+          }
+        },
+        {
+          "jump": "summit1",
+          "fromX": 2276,
+          "fromY": 590
+        },
+        {
+          "jump": "summit2",
+          "fromX": 2551,
+          "fromY": 550
+        }
+      ],
+      "final": {
+        "state": "over",
+        "x": 2856.648709999977,
+        "y": 510,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "mode": "normal",
+        "falls": 1,
+        "whiffs": 2,
+        "grabs": 3,
+        "elapsed": 19.18269999999986,
+        "invuln": 0,
+        "cpActive": true,
+        "stage": 2,
+        "callout": null,
+        "cam": {
+          "x": 2139.9996414029183,
+          "y": 114.07117824495303
+        },
+        "holds": [
+          {
+            "id": "A",
+            "x": 1789,
+            "y": 1008,
+            "used": true
+          },
+          {
+            "id": "B",
+            "x": 1954,
+            "y": 788,
+            "used": true
+          },
+          {
+            "id": "C",
+            "x": 2119,
+            "y": 568,
+            "used": true
+          }
+        ],
+        "target": null,
+        "cursor": {
+          "x": 2572.1730055258467,
+          "y": 266.32209269202855
+        },
+        "hero": "cheer",
+        "overlayHidden": false,
+        "overlayTitle": "登顶成功!",
+        "hudFalls": "1",
+        "hudTimer": "0:19.1"
+      }
+    }
+  },
+  "console": {
+    "consoleErrors": [],
+    "exceptions": [],
+    "logErrors": [],
+    "badResponses": [],
+    "failedRequests": []
+  },
+  "finishedAt": "2026-12-26T07:23:48.552Z"
+}
